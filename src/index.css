@@ -1,0 +1,280 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: light;
+    /* Sticker palette sampled from the Fish Play art pack */
+    --fp-page: #fffaf0;
+    --fp-ink: #34283e;
+    --fp-outline: #4a2a1e;
+    --fp-paper: #fffdf7;
+    --fp-tint: #fff1dc;
+  }
+
+  html,
+  body {
+    background-color: var(--fp-page);
+    color: var(--fp-ink);
+    font-family:
+      "Be Vietnam Pro",
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      Roboto,
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overscroll-behavior-y: none;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+}
+
+/* Sticker-sheet page: warm cream paper (the pack overview's own background) with a
+   soft polka-dot texture and the current game's pastel washed in from the top.
+   --fp-tint is set per game in App.tsx from the pack's section colours. */
+.lounge-bg {
+  background-color: var(--fp-page);
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(74, 42, 30, 0.07) 1.2px, transparent 1.6px),
+    radial-gradient(ellipse 120% 55% at 50% -8%, var(--fp-tint), transparent 72%),
+    radial-gradient(ellipse 70% 40% at 100% 100%, rgba(249, 139, 62, 0.1), transparent 70%);
+  background-size: 22px 22px, auto, auto;
+  background-attachment: fixed;
+  transition: background-color 300ms ease;
+}
+
+.fp-pressable {
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.fp-pressable:active {
+  transform: scale(0.965);
+}
+
+/* Sticker card: paper fill, dark-brown outline, hard offset shadow and a glossy
+   top highlight, like the cards and pills in the pack. */
+.fp-card {
+  background: linear-gradient(180deg, #ffffff 0%, var(--fp-paper) 55%, #fff6e6 100%);
+  border: 2.5px solid var(--fp-outline);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.9),
+    0 4px 0 var(--fp-outline),
+    0 14px 26px -16px rgba(74, 42, 30, 0.45);
+}
+
+.fp-card-glow {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.9),
+    0 4px 0 var(--fp-outline),
+    0 0 0 4px rgba(249, 139, 62, 0.28),
+    0 16px 30px -14px rgba(249, 139, 62, 0.55);
+}
+
+/* Glossy orange primary button with a pressable 3D base. */
+.fp-btn-primary {
+  border: 2.5px solid var(--fp-outline);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0) 48%);
+  box-shadow: 0 4px 0 var(--fp-outline);
+  color: var(--fp-ink);
+}
+
+.fp-btn-primary.fp-pressable:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--fp-outline);
+}
+
+.fp-btn-primary:disabled {
+  box-shadow: 0 2px 0 var(--fp-outline);
+}
+
+/* --- Tactile Motion Keyframes --- */
+@keyframes fpCardIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.fp-card-enter {
+  animation: fpCardIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fpCardDeal {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.92) rotate(-2.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+.fp-card-deal {
+  animation: fpCardDeal 340ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes fpCardFling {
+  0% {
+    opacity: 1;
+    transform: translateX(0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(130px) rotate(14deg);
+  }
+}
+
+.fp-card-fling {
+  animation: fpCardFling 200ms ease-in forwards;
+}
+
+/* 3D Card Flip utilities */
+.fp-perspective {
+  perspective: 1100px;
+}
+
+.fp-preserve-3d {
+  transform-style: preserve-3d;
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fp-backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.fp-rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Pirate Barrel recoil & spring pop */
+@keyframes fpBarrelShake {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  20% { transform: translate(-5px, 1px) rotate(-2.5deg); }
+  40% { transform: translate(5px, -1px) rotate(2.5deg); }
+  60% { transform: translate(-3px, 1px) rotate(-1.5deg); }
+  80% { transform: translate(3px, 0) rotate(1deg); }
+}
+
+.fp-barrel-shake {
+  animation: fpBarrelShake 320ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes fpPiratePop {
+  0% { transform: translate(-50%, 10px) scale(0.86) rotate(0deg); }
+  45% { transform: translate(-50%, -62px) scale(1.18) rotate(-8deg); }
+  72% { transform: translate(-50%, -40px) scale(1.04) rotate(5deg); }
+  100% { transform: translate(-50%, -48px) scale(1.1) rotate(0deg); }
+}
+
+.fp-pirate-pop {
+  animation: fpPiratePop 520ms cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
+}
+
+@keyframes fpSwordStab {
+  0% { transform: translateX(var(--from-x, -26px)) scale(1.15); opacity: 0.4; }
+  70% { transform: translateX(2px) scale(0.96); opacity: 1; }
+  100% { transform: translateX(0) scale(1); opacity: 1; }
+}
+
+.fp-sword-stab {
+  animation: fpSwordStab 220ms cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
+}
+
+/* Tug of War flying sweat drop */
+@keyframes fpSweatFly {
+  0% { opacity: 1; transform: translate(0, 0) scale(0.75); }
+  100% { opacity: 0; transform: translate(var(--dx, 26px), var(--dy, -16px)) scale(1.15); }
+}
+
+.fp-sweat-drop {
+  animation: fpSweatFly 420ms ease-out forwards;
+}
+
+/* Bomb sizzling spark, heartbeat & shockwave */
+@keyframes fpSparkFlicker {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  50% { transform: scale(1.38) rotate(22deg); opacity: 0.72; }
+}
+
+.fp-spark {
+  animation: fpSparkFlicker 240ms ease-in-out infinite;
+}
+
+@keyframes fpBombBeat {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.065); }
+}
+
+.fp-bomb-beat {
+  animation: fpBombBeat var(--beat-ms, 760ms) ease-in-out infinite;
+}
+
+@keyframes fpBoomRing {
+  0% { transform: scale(0.25); opacity: 0.95; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+
+.fp-boom-ring {
+  animation: fpBoomRing 550ms ease-out forwards;
+}
+
+/* Piece drop spring (Caro & Chess) */
+@keyframes fpPiecePop {
+  0% { transform: scale(0.45); opacity: 0.4; }
+  70% { transform: scale(1.14); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.fp-piece-pop {
+  animation: fpPiecePop 220ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.pb-safe {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fp-card-enter,
+  .fp-card-deal,
+  .fp-card-fling,
+  .fp-barrel-shake,
+  .fp-pirate-pop,
+  .fp-sword-stab,
+  .fp-sweat-drop,
+  .fp-spark,
+  .fp-bomb-beat,
+  .fp-boom-ring,
+  .fp-piece-pop {
+    animation: none;
+  }
+  .fp-pressable:active {
+    transform: none;
+  }
+}

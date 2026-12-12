@@ -1,0 +1,12 @@
+node_modules
+dist
+.DS_Store
+.env
+.env.local
+.vercel
+*.log
+*.tsbuildinfo
+
+# Original ChatGPT art pack (source PNG/GIF, ~25 MB). The app serves the optimized
+# copies in public/play-assets; keep the originals on disk, outside git.
+Fish-Play-8/

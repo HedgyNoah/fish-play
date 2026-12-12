@@ -1,0 +1,83 @@
+{
+  "packs": [
+    {
+      "id": "romance",
+      "title": "Hẹn hò & Cảm xúc",
+      "subtitle": "Cách yêu, buổi hẹn lý tưởng, ghen tuông & làm hòa"
+    },
+    {
+      "id": "daily",
+      "title": "Thói quen hằng ngày",
+      "subtitle": "Đồ uống, giấc ngủ, đồ ăn đêm & những thói quen nhỏ"
+    },
+    {
+      "id": "travel",
+      "title": "Gu du lịch & Chill",
+      "subtitle": "Kỳ nghỉ mơ ước, phong cách đi chơi & nghỉ dưỡng"
+    }
+  ],
+  "questions": [
+    { "id": "qr-1", "packId": "romance", "question": "Ngôn ngữ yêu thương mạnh nhất của người ấy là gì?", "options": ["Thời gian chất lượng bên nhau", "Lời khen & động viên ngọt ngào", "Cái ôm, nắm tay, gần gũi", "Hành động chăm sóc thiết thực"] },
+    { "id": "qr-2", "packId": "romance", "question": "Khi giận dỗi nhẹ, cách làm hòa hiệu quả nhất với người ấy là?", "options": ["Ôm một cái thật chặt không nói nhiều", "Mua đúng món ăn/đồ uống yêu thích", "Ngồi xuống nói chuyện rõ ràng", "Cho 15 phút bình tĩnh rồi nhắn tin"] },
+    { "id": "qr-3", "packId": "romance", "question": "Món quà bất ngờ nào sẽ khiến người ấy vui nhất?", "options": ["Một bó hoa hoặc thiệp viết tay", "Món đồ thiết thực đang cần", "Một chuyến staycation/du lịch bất ngờ", "Một bữa ăn tự tay nấu"] },
+    { "id": "qr-4", "packId": "romance", "question": "Buổi hẹn đầu tiên trong mơ của người ấy có không khí thế nào?", "options": ["Quán ăn nhỏ ấm cúng, ít ồn", "Đi dạo hồ Tây ăn kem / trà chanh", "Xem phim rồi đi ăn đêm", "Workshop làm gốm / vẽ tranh cùng nhau"] },
+    { "id": "qr-5", "packId": "romance", "question": "Người ấy thích được chụp ảnh cùng nhau theo kiểu nào?", "options": ["Chụp lén tự nhiên, không diễn", "Chụp gương / góc nghệ thuật", "Selfie nhí nhố hài hước", "Thích ngắm bằng mắt hơn là chụp"] },
+    { "id": "qr-6", "packId": "romance", "question": "Khi đối phương về muộn vì bận việc, người ấy sẽ cảm thấy sao?", "options": ["Chỉ cần nhắn báo trước là yên tâm", "Hơi lo nhưng vẫn thức đợi", "Nhắc ăn uống đầy đủ rồi đi ngủ trước", "Muốn gọi video 2 phút trước khi ngủ"] },
+    { "id": "qr-7", "packId": "romance", "question": "Điều gì ở đối phương khiến người ấy cảm thấy an tâm nhất?", "options": ["Luôn giữ lời hứa", "Kiên nhẫn lắng nghe", "Minh bạch và chia sẻ mọi chuyện", "Luôn bảo vệ và đứng về phía mình"] },
+    { "id": "qr-8", "packId": "romance", "question": "Khi ở cùng nhau trong phòng, người ấy thích hoạt động nào nhất?", "options": ["Nấu món gì đó đơn giản cùng nhau", "Chơi boardgame / mini-game", "Xem chung một series Netflix", "Nằm tâm sự tắt đèn mở nhạc nhẹ"] },
+    { "id": "qr-9", "packId": "romance", "question": "Kỷ niệm ngày quen nhau, người ấy chuộng phong cách nào?", "options": ["Tối giản, chỉ hai đứa ăn tối ấm áp", "Chụp một bộ ảnh kỷ niệm đẹp", "Đi trốn thành phố 2 ngày 1 đêm", "Viết thư tay trao đổi cho nhau"] },
+    { "id": "qr-10", "packId": "romance", "question": "Câu nói ngắn nào dễ làm người ấy tan chảy nhất?", "options": ["Hôm nay cậu vất vả rồi", "Để tớ lo cho", "Đi đâu cũng được, miễn là đi cùng cậu", "Tớ nhớ cậu quá"] },
+    { "id": "qr-11", "packId": "romance", "question": "Khi ghen, phản ứng thường thấy nhất của người ấy là gì?", "options": ["Im lặng hẳn, nhắn tin ngắn cụt", "Nói thẳng luôn ngay lúc đó", "Cà khịa nhẹ cho đối phương tự hiểu", "Làm nũng đòi ôm nhiều hơn"] },
+    { "id": "qr-12", "packId": "romance", "question": "Tốc độ nhắn tin khi đang bận của người ấy thuộc kiểu nào?", "options": ["Trả lời siêu nhanh dưới 2 phút", "Bận xong mới rep một tràng dài", "Hay xem rồi quên rep vài tiếng", "Thích gọi điện nói nhanh hơn nhắn"] },
+    { "id": "qr-13", "packId": "romance", "question": "Điều gì ở một người khiến người ấy mất cảm tình nhanh nhất?", "options": ["Thiếu chân thành / hay nói dối", "Vô tâm, hay quên chuyện nhỏ", "Nóng tính, khó kiểm soát cảm xúc", "Hay so sánh với người khác"] },
+    { "id": "qr-14", "packId": "romance", "question": "Người ấy thích được khen về điểm nào nhất?", "options": ["Ngoại hình / mùi hương / gu mặc đồ", "Sự thông minh & tinh tế", "Sự chu đáo, biết quan tâm", "Năng lượng vui vẻ, hài hước"] },
+    { "id": "qr-15", "packId": "romance", "question": "Trong hai người, người ấy nghĩ ai là người hay chiều người kia hơn?", "options": ["Chắc chắn là người ấy chiều nhiều hơn", "Đối phương chiều nhiều hơn", "Hai đứa ngang nhau 50/50", "Tùy hôm ai giận trước"] },
+    { "id": "qr-16", "packId": "romance", "question": "Buổi tối hẹn hò tại phòng, người ấy thích ánh sáng kiểu nào?", "options": ["Đèn ngủ vàng ấm dịu nhẹ", "Chỉ để ánh sáng từ máy chiếu", "Nến thơm / đèn dây lung linh", "Đèn sáng rõ cho thoải mái"] },
+    { "id": "qr-17", "packId": "romance", "question": "Khi hai đứa cùng xem phim, người ấy thuộc team nào?", "options": ["Tập trung xem kỹ không nói chuyện", "Vừa xem vừa bình luận rôm rả", "Xem 20 phút là tựa vai ngủ quên", "Mải ôm nhau quên luôn nội dung phim"] },
+    { "id": "qr-18", "packId": "romance", "question": "Nếu một ngày bất chợt nhớ nhau lúc giữa tuần, người ấy muốn làm gì?", "options": ["Hẹn đi ăn tối ngay sau giờ làm", "Gọi video nói chuyện 30 phút", "Đặt trà sữa / đồ ăn gửi sang bất ngờ", "Lên kèo cuối tuần đi staycation"] },
+    { "id": "qr-19", "packId": "romance", "question": "Tư thế ngủ yêu thích của người ấy khi ngủ cạnh đối phương?", "options": ["Ôm chặt suốt đêm", "Gác chân / nắm tay nhẹ là đủ", "Ôm 10 phút rồi mỗi người một góc cho mát", "Gối đầu lên tay hoặc ngực đối phương"] },
+    { "id": "qr-20", "packId": "romance", "question": "Thứ khiến người ấy thấy tình yêu đẹp nhất ở thời điểm hiện tại?", "options": ["Bình yên, không cần diễn khi ở bên nhau", "Vẫn giữ được sự rung động & lãng mạn", "Cùng nhau trưởng thành và tốt hơn", "Cười thả ga mỗi khi gặp mặt"] },
+
+    { "id": "qd-1", "packId": "daily", "question": "Nếu gọi đồ uống ngay lúc này, người ấy sẽ chọn món nào?", "options": ["Cà phê sữa / bạc xỉu", "Trà sữa ít đường", "Trà trái cây thanh mát", "Nước lọc / soda chanh"] },
+    { "id": "qd-2", "packId": "daily", "question": "Khi đồng hồ báo thức buổi sáng kêu, phản xạ đầu tiên là gì?", "options": ["Tắt ngay và dậy luôn", "Bấm báo lại 5 phút thêm 3 lần", "Nằm lướt điện thoại 15 phút", "Tỉnh trước khi chuông kịp kêu"] },
+    { "id": "qd-3", "packId": "daily", "question": "Đêm khuya đói bụng ở homestay, món cứu đói chân ái là gì?", "options": ["Mì tôm trứng / xúc xích", "Gà rán / đồ ăn nhanh", "Bánh mì / xôi nóng", "Uống nước rồi đi ngủ cho khỏe"] },
+    { "id": "qd-4", "packId": "daily", "question": "Nhiệt độ điều hòa lý tưởng để ngủ ngon của người ấy là?", "options": ["Lạnh sâu 20–22°C đắp chăn dày", "Mát vừa 24–25°C", "Dịu nhẹ 26–27°C", "Chỉ cần quạt gió nhẹ là đủ"] },
+    { "id": "qd-5", "packId": "daily", "question": "Khi đang stress vì công việc/học tập, người ấy thường làm gì trước tiên?", "options": ["Nghe nhạc một mình", "Đi ăn một bữa thật ngon", "Ngủ một giấc quên đời", "Kể lể cho người thân nghe"] },
+    { "id": "qd-6", "packId": "daily", "question": "Thể loại phim hay xem nhất khi bật máy chiếu buổi tối?", "options": ["Tình cảm / chữa lành", "Hài hước / Sitcom", "Trinh thám / Kinh dị", "Hoạt hình / Anime"] },
+    { "id": "qd-7", "packId": "daily", "question": "Tần suất dọn dẹp bàn làm việc / góc riêng của người ấy?", "options": ["Gọn gàng mỗi ngày", "Cuối tuần mới tổng vệ sinh", "Bừa có trật tự, chỉ mình biết đồ ở đâu", "Khi nào mất đồ mới dọn"] },
+    { "id": "qd-8", "packId": "daily", "question": "Khi đi siêu thị hoặc cửa hàng tiện lợi, người ấy thuộc team nào?", "options": ["Mua đúng thứ cần rồi ra ngay", "Dạo hết mọi kệ thấy gì ngon là lấy", "So giá và hạn sử dụng cực kỹ", "Chỉ đi theo cầm giỏ"] },
+    { "id": "qd-9", "packId": "daily", "question": "Buổi tối cuối tuần lý tưởng của người ấy là?", "options": ["Ở phòng chill, xem phim, ôm nhau", "Ra quán cà phê ngắm phố", "Đi ăn lẩu/nướng với hội bạn", "Đi dạo bộ hóng gió đêm"] },
+    { "id": "qd-10", "packId": "daily", "question": "Loại thú cưng người ấy muốn nuôi nhất nếu có điều kiện?", "options": ["Mèo lười đáng yêu", "Cún năng động quấn chủ", "Cá cảnh / rùa nhỏ", "Thích ngắm nhà người khác thôi"] },
+    { "id": "qd-11", "packId": "daily", "question": "Mức độ ăn cay của người ấy ở tầm nào?", "options": ["Không ăn được cay chút nào", "Cay nhẹ tê tê là ngon", "Ăn cay khá tốt, thiếu ớt mất ngon", "Càng cay xé lưỡi càng mê"] },
+    { "id": "qd-12", "packId": "daily", "question": "App nào người ấy mở nhiều nhất trên điện thoại mỗi ngày?", "options": ["TikTok / Reels", "Instagram / Threads", "YouTube / Netflix", "Zalo / Messenger"] },
+    { "id": "qd-13", "packId": "daily", "question": "Khi mua sắm online, phong cách của người ấy là?", "options": ["Thêm đầy giỏ hàng rồi ngắm là chính", "Đọc review thật kỹ mới chốt đơn", "Thấy hợp mắt là đặt liền tay", "Chỉ mua khi có mã giảm giá sâu"] },
+    { "id": "qd-14", "packId": "daily", "question": "Giờ đi ngủ quen thuộc của người ấy vào ngày thường?", "options": ["Trước 23:00 — sống rất healthy", "Khoảng 23:30 – 00:30", "1:00 – 2:00 sáng mới chịu ngủ", "Tùy hôm, không cố định"] },
+    { "id": "qd-15", "packId": "daily", "question": "Món ăn sáng yêu thích nhất của người ấy ở Hà Nội?", "options": ["Phở bò / bún chả / bún riêu", "Bánh mì pate / xôi nóng", "Chỉ cần ly cà phê là đủ", "Thường bỏ bữa sáng ăn gộp trưa"] },
+    { "id": "qd-16", "packId": "daily", "question": "Phong cách âm nhạc người ấy hay bật khi thư giãn nhất?", "options": ["Indie Việt / Ballad nhẹ nhàng", "R&B / Lo-fi chill", "US-UK / Pop sôi động", "K-Pop / Nhạc phim"] },
+    { "id": "qd-17", "packId": "daily", "question": "Khi có tiền thưởng bất ngờ, người ấy sẽ làm gì đầu tiên?", "options": ["Gửi tiết kiệm / đầu tư ngay", "Tự thưởng 1 món đồ thích từ lâu", "Rủ người thương đi ăn bữa thật xịn", "Dành cho chuyến du lịch sắp tới"] },
+    { "id": "qd-18", "packId": "daily", "question": "Tính cách của người ấy khi gặp người lạ lần đầu?", "options": ["Rất hướng ngoại, bắt chuyện ngay", "Hơi ngại lúc đầu, quen rồi nói nhiều", "Lịch sự nhưng giữ khoảng cách nhẹ", "Ngồi lắng nghe và quan sát là chính"] },
+    { "id": "qd-19", "packId": "daily", "question": "Kiểu thời tiết Hà Nội người ấy yêu thích nhất?", "options": ["Nắng hanh se lạnh mùa thu", "Đông lạnh sâu mặc áo khoác dày", "Mưa phùn nhẹ ngồi quán cà phê", "Nắng hè rực rỡ đi biển"] },
+    { "id": "qd-20", "packId": "daily", "question": "Khi nấu ăn trong bếp, trình độ của người ấy ở mức nào?", "options": ["Đầu bếp thực thụ, nấu món gì cũng ngon", "Nấu tốt các món cơ bản hằng ngày", "Chuyên gia pha mì & chiên trứng", "Giỏi nhất là rửa bát và khen ngon"] },
+
+    { "id": "qt-1", "packId": "travel", "question": "Nếu có 3 ngày nghỉ phép, điểm đến đầu tiên người ấy nghĩ tới là?", "options": ["Biển xanh nắng vàng", "Núi cao se lạnh săn mây", "Staycation chill ngay trong thành phố", "Khám phá ẩm thực một tỉnh mới"] },
+    { "id": "qt-2", "packId": "travel", "question": "Phong cách lên lịch trình du lịch của người ấy là?", "options": ["File kế hoạch chi tiết từng giờ", "Chỉ chốt vé và phòng, còn lại tùy hứng", "Đi theo danh sách quán ăn ngon là chính", "Ai dẫn đi đâu thì đi đó"] },
+    { "id": "qt-3", "packId": "travel", "question": "Tiêu chí quan trọng nhất khi người ấy chọn homestay?", "options": ["Phòng đẹp, ánh sáng ấm, chụp ảnh xinh", "Có máy chiếu / bồn tắm chill", "Sạch sẽ, yên tĩnh, riêng tư", "Vị trí trung tâm, gần nhiều quán ngon"] },
+    { "id": "qt-4", "packId": "travel", "question": "Hành lý đi chơi 2 ngày 1 đêm của người ấy thường thế nào?", "options": ["Gọn nhẹ đúng 1 chiếc balo", "Mang đủ 4 bộ đồ để phối theo mood", "Luôn mang thừa đồ skincare & phụ kiện", "Sát giờ đi mới vơ đồ bỏ túi"] },
+    { "id": "qt-5", "packId": "travel", "question": "Trên chuyến xe hoặc chuyến bay dài, người ấy sẽ làm gì?", "options": ["Đeo tai nghe ngủ một mạch", "Ngắm cảnh bên cửa sổ suy tư", "Xem phim / đọc truyện đã tải sẵn", "Nói chuyện rôm rả không nghỉ"] },
+    { "id": "qt-6", "packId": "travel", "question": "Sáng hôm sau khi đi nghỉ dưỡng, người ấy thích dậy lúc mấy giờ?", "options": ["6h–7h đón bình minh sớm", "8h–9h ăn sáng thong thả", "10h–11h ngủ nướng hết cỡ", "Tùy xem tối hôm trước ngủ lúc mấy giờ"] },
+    { "id": "qt-7", "packId": "travel", "question": "Nếu trời bất ngờ đổ mưa to giữa chuyến đi, phản ứng của người ấy là?", "options": ["Vào quán cà phê ngắm mưa cực chill", "Về phòng trùm chăn xem phim", "Đội mưa đi ăn đồ nóng luôn", "Hơi tiếc nhẹ rồi tìm chỗ indoor ngay"] },
+    { "id": "qt-8", "packId": "travel", "question": "Thứ nhất định không được quên khi đi du lịch của người ấy?", "options": ["Sạc dự phòng & dây sạc", "Tai nghe / loa mini", "Đồ skincare / nước hoa", "Tiền mặt lẻ & giấy tờ"] },
+    { "id": "qt-9", "packId": "travel", "question": "Mùa nào ở Hà Nội khiến người ấy muốn đi staycation nhất?", "options": ["Mùa thu se lạnh, nắng hanh", "Mùa đông lạnh sâu đắp chăn ấm", "Mùa xuân mưa phùn dịu nhẹ", "Mùa hè trốn nóng điều hòa mát rượi"] },
+    { "id": "qt-10", "packId": "travel", "question": "Kết thúc chuyến đi, điều người ấy thường làm đầu tiên khi về nhà là?", "options": ["Tắm rửa rồi nằm dài lên giường", "Lọc ảnh và đăng story kỷ niệm", "Dọn vali ngay lập tức", "Đặt đồ ăn giao tận cửa"] },
+    { "id": "qt-11", "packId": "travel", "question": "Quốc gia châu Á nào người ấy muốn đi cùng bạn nhất?", "options": ["Nhật Bản (mùa anh đào / lá đỏ)", "Hàn Quốc (Seoul / Jeju)", "Thái Lan (ẩm thực & mua sắm)", "Đài Loan (chợ đêm & trà sữa)"] },
+    { "id": "qt-12", "packId": "travel", "question": "Khi đi du lịch, người ấy thích phương tiện di chuyển nào nhất?", "options": ["Tự lái xe máy lượn lờ khám phá", "Thuê xe ô tô / taxi cho mát mẻ", "Đi bộ chậm rãi ngắm phố", "Đi tàu hỏa ngắm cảnh đẹp"] },
+    { "id": "qt-13", "packId": "travel", "question": "Hoạt động buổi tối khi đi chơi xa mà người ấy mê nhất?", "options": ["Lượn chợ đêm ăn sập phố", "Ngồi pub / cocktail bar nhạc chill", "Về homestay nướng BBQ / uống nhẹ", "Đi dạo biển / hồ nghe gió"] },
+    { "id": "qt-14", "packId": "travel", "question": "Người ấy thường mua gì làm quà sau mỗi chuyến đi?", "options": ["Đặc sản đồ ăn địa phương", "Nam châm tủ lạnh / đồ lưu niệm nhỏ", "Quần áo / phụ kiện local", "Ít mua quà, chụp ảnh kỷ niệm là chính"] },
+    { "id": "qt-15", "packId": "travel", "question": "Nếu được ở một homestay có bồn tắm lớn, người ấy sẽ dùng thế nào?", "options": ["Ngâm bồn thả bom tắm & nghe nhạc", "Check-in vài tấm ảnh thật thơ", "Tắm vòi sen nhanh gọn là chính", "Ngâm chân nước ấm thư giãn"] },
+    { "id": "qt-16", "packId": "travel", "question": "Tốc độ chụp ảnh sống ảo của người ấy khi đi chơi?", "options": ["100 tấm lấy 1 tấm xuất sắc", "Chụp nhanh 3–5 tấm rồi đi tiếp", "Thích chụp phong cảnh hơn chụp mặt", "Chỉ thích được người kia chụp lén"] },
+    { "id": "qt-17", "packId": "travel", "question": "Khoản chi nào người ấy sẵn sàng đầu tư mạnh tay nhất khi đi chơi?", "options": ["Chỗ ở đẹp, thoải mái", "Đồ ăn ngon & nhà hàng xịn", "Trải nghiệm / vé vui chơi mới lạ", "Mua sắm đồ đẹp"] },
+    { "id": "qt-18", "packId": "travel", "question": "Khi đi Đà Lạt hoặc Sa Pa, món ăn đầu tiên người ấy muốn tìm là?", "options": ["Lẩu gà lá é / lẩu cá tầm nóng hổi", "Đồ nướng than hoa ngoài trời", "Bánh căn / bánh ướt lòng gà", "Sữa đậu nành nóng & bánh ngọt"] },
+    { "id": "qt-19", "packId": "travel", "question": "Kiểu chuyến đi lý tưởng của người ấy là đi mấy người?", "options": ["Chỉ riêng 2 người cho thật riêng tư", "Nhóm nhỏ 4–6 người bạn thân", "Đi đông cả hội cho náo nhiệt", "Thỉnh thoảng thích solo trip một mình"] },
+    { "id": "qt-20", "packId": "travel", "question": "Khi check-in vào phòng homestay mới, việc đầu tiên người ấy làm là gì?", "options": ["Đi ngắm quanh phòng & quay clip room tour", "Nhảy ngay lên giường thử độ êm", "Kết nối Wi-Fi & bật điều hòa", "Kiểm tra máy chiếu & góc chụp ảnh"] }
+  ]
+}
