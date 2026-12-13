@@ -12,7 +12,7 @@ export interface PlayAsset {
 }
 
 const a = (path: string, w: number, h: number): PlayAsset => ({
-  src: `/play-assets/${path}`,
+  src: `${import.meta.env.BASE_URL}play-assets/${path}`,
   w,
   h,
 });

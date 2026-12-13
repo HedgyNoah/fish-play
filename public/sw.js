@@ -1,5 +1,6 @@
-const CACHE_NAME = "fish-play-static-v3";
-const PRECACHE_URLS = ["/", "/manifest.webmanifest", "/favicon.svg"];
+const CACHE_NAME = "fish-play-static-v4";
+// relative to this file, so the app works at a site root or under a subpath (GitHub Pages)
+const PRECACHE_URLS = ["./", "manifest.webmanifest", "favicon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -40,11 +41,11 @@ self.addEventListener("fetch", (event) => {
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put("/", copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put(new URL("./", self.location).href, copy));
           }
           return response;
         })
-        .catch(() => caches.match("/").then((cached) => cached || Response.error()))
+        .catch(() => caches.match(new URL("./", self.location).href).then((cached) => cached || Response.error()))
     );
     return;
   }
