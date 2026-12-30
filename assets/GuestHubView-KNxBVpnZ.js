@@ -1,4 +1,4 @@
-import{d as t,s as p,a as e,E as g}from"./index-CDRP7dQ1.js";import{M as u}from"./message-circle-CClzbWmz.js";import{V as x}from"./volume-x-CBwMWDn_.js";/**
+import{d as t,s as p,a as e,E as g}from"./index-CXMHgVmf.js";import{M as u}from"./message-circle-oMYha_Cq.js";import{V as x}from"./volume-x-BFj-aoZz.js";/**
  * @license lucide-react v0.487.0 - ISC
  *
  * This source code is licensed under the ISC license.
