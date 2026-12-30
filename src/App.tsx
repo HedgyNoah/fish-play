@@ -1,168 +1,142 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, Share2, WifiOff } from "lucide-react";
-import { BombPassGame } from "./components/BombPassGame.tsx";
-import { CaroGame } from "./components/CaroGame.tsx";
-import { ChessGame } from "./components/ChessGame.tsx";
-import { CompatibilityQuizGame } from "./components/CompatibilityQuizGame.tsx";
-import { DeepTalkGame } from "./components/DeepTalkGame.tsx";
-import { GuestHubView } from "./components/GuestHubView.tsx";
+import { Check, Send, WifiOff, X } from "lucide-react";
+import { GameArt } from "./components/GameArt.tsx";
+import { LazyScreen } from "./components/LazyScreen.tsx";
 import { LobbyView } from "./components/LobbyView.tsx";
-import { PirateBarrelGame } from "./components/PirateBarrelGame.tsx";
-import { TruthOrDareGame } from "./components/TruthOrDareGame.tsx";
-import { TugOfWarGame } from "./components/TugOfWarGame.tsx";
+import { IconButton } from "./components/ui.tsx";
+import { GAMES } from "./data/games.ts";
+import type { PairGameId } from "./lib/pairGame.ts";
+import type { PairInvite } from "./lib/pairing.ts";
 import { preloadGameArt } from "./lib/playAssets.ts";
 import { parseQrGuestContext } from "./lib/qrContext.ts";
-import { shareFishPlayLink } from "./lib/share.ts";
+import { shareLink } from "./lib/share.ts";
+import { useView } from "./lib/useView.ts";
+import { useWakeLock } from "./lib/useWakeLock.ts";
+import { VIEWS } from "./lib/views.ts";
 import type { AppView } from "./types/play.ts";
 
-const VIEW_TITLES: Record<Exclude<AppView, "lobby">, string> = {
-  "deep-talk": "Deep Talk",
-  "truth-or-dare": "Thật hay Thách",
-  "compatibility-quiz": "Ai hiểu nhau hơn?",
-  "pirate-barrel": "Thùng Hải Tặc",
-  caro: "Cờ Caro",
-  chess: "Cờ Vua",
-  "tug-of-war": "Kéo Co 2 Người",
-  "bomb-pass": "Truyền Bom Ngôn Từ",
-  "guest-hub": "Góc khách lưu trú",
-};
+interface AppProps {
+  search: string;
+  first: AppView;
+  invite: PairInvite | null;
+}
 
-// Pastel section colours from the pack overview sheet, one per game.
-const VIEW_TINTS: Record<AppView, string> = {
-  lobby: "#FFE9CF",
-  "deep-talk": "#FFDDE2",
-  "truth-or-dare": "#D8EFFF",
-  "compatibility-quiz": "#FFE3C2",
-  "pirate-barrel": "#E5F3DC",
-  caro: "#FFEDCC",
-  chess: "#E0E5FF",
-  "tug-of-war": "#FFE2D1",
-  "bomb-pass": "#D9F0EB",
-  "guest-hub": "#EDE6DA",
-};
-
-export function App() {
-  const [view, setView] = useState<AppView>("lobby");
-  const [isOffline, setIsOffline] = useState<boolean>(
-    typeof navigator !== "undefined" ? !navigator.onLine : false
-  );
+export function App({ search, first, invite: firstInvite }: AppProps) {
+  const [view, go] = useView(first);
+  const [invite, setInvite] = useState(firstInvite);
+  const [pairGame, setPairGame] = useState<PairGameId>("compatibility-quiz");
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
+  const [isOffline, setIsOffline] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
-
-  const qrContext = useMemo(
-    () =>
-      parseQrGuestContext(
-        typeof window !== "undefined" ? window.location.search : ""
-      ),
-    []
-  );
+  const qrContext = useMemo(() => parseQrGuestContext(search), [search]);
+  useWakeLock(view !== "lobby");
 
   useEffect(() => {
-    const onOnline = () => setIsOffline(false);
-    const onOffline = () => setIsOffline(true);
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
+    const update = () => setIsOffline(!navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
     return () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
     };
   }, []);
 
-  const handleSelectView = (next: AppView) => {
-    preloadGameArt(next);
-    setView(next);
-    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+  useEffect(() => preloadGameArt(view), [view]);
+
+  const pairUp = (gameId: PairGameId) => {
+    setPairGame(gameId);
+    go("pair");
   };
 
   const handleQuickShare = async () => {
-    const outcome = await shareFishPlayLink(
+    const outcome = await shareLink(
+      window.location.href,
       `${qrContext.brandName} · Fish Play`,
       "Vào chơi Deep Talk, Thật hay Thách & mini-game tối nay cùng tớ nè!"
     );
-    if (outcome === "copied") {
-      setShareFeedback("Đã chép link!");
-      setTimeout(() => setShareFeedback(null), 2200);
-    } else if (outcome === "shared") {
-      setShareFeedback("Đã chia sẻ!");
-      setTimeout(() => setShareFeedback(null), 2000);
-    }
+    const said = outcome === "copied" ? "Đã chép link!" : outcome === "shared" ? "Đã chia sẻ!" : null;
+    if (!said) return;
+    setShareFeedback(said);
+    setTimeout(() => setShareFeedback(null), 2200);
   };
 
+  const game = GAMES.find((g) => g.id === view);
+
   return (
-    <div
-      className="min-h-dvh lounge-bg text-[#34283E] flex flex-col"
-      style={{ "--fp-tint": VIEW_TINTS[view] } as React.CSSProperties}
-    >
+    <div className="lounge-bg relative isolate flex min-h-dvh flex-col text-ink">
       {view !== "lobby" ? (
-        <header
-          className="sticky top-0 z-30 border-b-[2.5px] border-[#4A2A1E] backdrop-blur-md"
-          style={{ backgroundColor: `${VIEW_TINTS[view]}EE` }}
-        >
-          <div className="mx-auto w-full max-w-md h-14 px-4 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => handleSelectView("lobby")}
-              className="fp-pressable inline-flex items-center gap-1.5 rounded-xl border border-[#4A2A1E]/24 bg-[#FFF1DC] px-2.5 py-1.5 text-xs font-medium text-[#34283E] cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" strokeWidth={2} />
-              <span>Sảnh</span>
-            </button>
-
-            <h1 className="text-base font-extrabold tracking-tight text-[#34283E] truncate">
-              {VIEW_TITLES[view]}
-            </h1>
-
-            <div className="flex items-center justify-end gap-1.5">
-              {isOffline ? (
-                <span
-                  title="Đang chơi offline"
-                  className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[#4BAA84]/15 text-[#2F7D5D]"
+        <header className="sticky top-0 z-30 bg-linear-to-b from-sand via-sand/90 to-sand/0">
+          <div className="mx-auto flex h-16 w-full max-w-md items-center justify-between gap-2 px-4">
+            <IconButton aria-label="Về sảnh" onClick={() => go("lobby")}>
+              <X className="h-4.5 w-4.5" strokeWidth={2.2} />
+            </IconButton>
+            {view === "pair" ? (
+              <div
+                ref={setHeaderSlot}
+                className="flex min-w-0 flex-1 items-center justify-between gap-2"
+              />
+            ) : (
+              <>
+                <div className="mr-auto flex h-11 min-w-0 items-center gap-2 rounded-full border border-hairline bg-paper pl-1 pr-4 shadow-row">
+                  {game ? (
+                    <span
+                      style={{ backgroundColor: game.tint }}
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full p-1"
+                    >
+                      <GameArt art={game.art} className="max-h-full max-w-full object-contain" eager />
+                    </span>
+                  ) : null}
+                  <h1 className={`truncate font-sans text-[13px] font-bold ${game ? "" : "pl-3"}`}>
+                    {game?.title ?? "Góc khách lưu trú"}
+                  </h1>
+                </div>
+                {isOffline ? (
+                  <WifiOff aria-label="Đang chơi offline" className="h-4 w-4 shrink-0 text-match" />
+                ) : null}
+                <IconButton
+                  aria-label={shareFeedback ?? "Gửi link cho người ấy"}
+                  onClick={() => void handleQuickShare()}
                 >
-                  <WifiOff className="w-3.5 h-3.5" />
-                </span>
-              ) : null}
-
-              <button
-                type="button"
-                onClick={() => void handleQuickShare()}
-                title="Chia sẻ link cho người ấy"
-                className="fp-pressable inline-flex items-center gap-1 rounded-xl border border-[#4A2A1E]/24 bg-[#FFF1DC] px-2.5 py-1.5 text-xs font-medium text-[#34283E] cursor-pointer"
-              >
-                {shareFeedback ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-[#2F7D5D]" strokeWidth={2.2} />
-                    <span className="text-[11px] text-[#2F7D5D]">Đã chép</span>
-                  </>
-                ) : (
-                  <Share2 className="w-3.5 h-3.5 text-[#C4581F]" strokeWidth={1.8} />
-                )}
-              </button>
-            </div>
+                  {shareFeedback ? (
+                    <Check className="fp-stamp h-4.5 w-4.5 text-match" strokeWidth={2.6} />
+                  ) : (
+                    <Send className="h-4.5 w-4.5 text-accent" strokeWidth={2.2} />
+                  )}
+                </IconButton>
+              </>
+            )}
           </div>
         </header>
       ) : null}
 
-      <main className="flex-1">
+      <main key={view} className={`flex-1 overflow-x-clip ${view === "lobby" ? "" : "fp-fade"}`}>
         {view === "lobby" ? (
           <LobbyView
             qrContext={qrContext}
             isOffline={isOffline}
             shareFeedback={shareFeedback}
             onQuickShare={() => void handleQuickShare()}
-            onSelectView={handleSelectView}
+            onSelectView={go}
+            onPair={() => pairUp("compatibility-quiz")}
           />
-        ) : null}
-        {view === "deep-talk" ? <DeepTalkGame /> : null}
-        {view === "truth-or-dare" ? <TruthOrDareGame /> : null}
-        {view === "compatibility-quiz" ? <CompatibilityQuizGame /> : null}
-        {view === "pirate-barrel" ? <PirateBarrelGame /> : null}
-        {view === "caro" ? <CaroGame /> : null}
-        {view === "chess" ? <ChessGame /> : null}
-        {view === "tug-of-war" ? <TugOfWarGame /> : null}
-        {view === "bomb-pass" ? <BombPassGame /> : null}
-        {view === "guest-hub" ? <GuestHubView qrContext={qrContext} /> : null}
+        ) : (
+          <LazyScreen
+            part={VIEWS[view]}
+            props={{
+              qrContext,
+              invite,
+              gameId: pairGame,
+              headerSlot,
+              onPair: () => pairUp(view as PairGameId),
+              onLeave: () => {
+                setInvite(null);
+                go("lobby");
+              },
+            }}
+          />
+        )}
       </main>
     </div>
   );
 }
-
-export default App;

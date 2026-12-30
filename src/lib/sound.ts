@@ -60,3 +60,8 @@ export function playMatchChime(): void {
   playTone(587.33, 120, "sine", 0.07);
   setTimeout(() => playTone(880, 180, "sine", 0.07), 90);
 }
+
+/** Short vibration on phones that support it. iPhones ignore it. */
+export function buzz(pattern: number | number[]): void {
+  if (typeof navigator.vibrate === "function") navigator.vibrate(pattern);
+}

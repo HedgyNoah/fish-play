@@ -1,364 +1,395 @@
-import { useMemo, useState } from "react";
-import {
-  Bookmark,
-  ChevronRight,
-  RotateCcw,
-  Shuffle,
-  SkipForward,
-  X,
-} from "lucide-react";
+import { Bookmark, ChevronLeft, Flame, Heart, Laugh, MoonStar, Shuffle, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { DEEP_TALK_CARDS, DEEP_TALK_DECKS } from "../data/deepTalkDecks.ts";
+import { PASTEL } from "../lib/pastels.ts";
 import { shuffleItems } from "../lib/deckUtils.ts";
 import { ART } from "../lib/playAssets.ts";
-import { AnimatedArt, GameArt } from "./GameArt.tsx";
-import type {
-  CardIntensity,
-  DeepTalkCard,
-  DeepTalkDeckId,
-} from "../types/play.ts";
+import type { CardIntensity, DeepTalkCard, DeepTalkDeckId } from "../types/play.ts";
+import { GameArt } from "./GameArt.tsx";
+import { PairButton } from "./PairButton.tsx";
+import {
+  BigButton,
+  BottomSheet,
+  CardStack,
+  QuestionCard,
+  Segmented,
+  StepBar,
+  VibeRow,
+} from "./ui.tsx";
 
 type IntensityFilter = "all" | CardIntensity;
 
-const INTENSITY_LABELS: Record<IntensityFilter, string> = {
-  all: "Tất cả",
+interface DeckSetup {
+  deckId: DeepTalkDeckId;
+  intensity: IntensityFilter;
+}
+
+type Stage =
+  | { kind: "choose" }
+  /** `deal` counts shuffles, so a fresh deck always deals in a new card. */
+  | { kind: "play"; cards: DeepTalkCard[]; index: number; deal: number }
+  | { kind: "done" };
+
+const FLING_MS = 185;
+const MAX_STEPS = 16;
+
+const DECK_LOOK: Record<DeepTalkDeckId, { tint: string; deep: string; icon: ReactNode }> = {
+  flirty: { ...PASTEL.rose, icon: <Flame /> },
+  couple: { ...PASTEL.peach, icon: <Heart /> },
+  besties: { ...PASTEL.sand, icon: <Laugh /> },
+  "late-night": { ...PASTEL.sky, icon: <MoonStar /> },
+};
+
+const INTENSITY_LABEL: Record<CardIntensity, string> = {
   light: "Nhẹ nhàng",
   deep: "Sâu sắc",
   bold: "Táo bạo",
 };
 
-const CARD_BADGE: Record<CardIntensity, string> = {
-  light: "Nhẹ nhàng",
-  deep: "Sâu sắc",
-  bold: "Táo bạo",
-};
+const INTENSITY_OPTIONS: { value: IntensityFilter; label: string }[] = [
+  { value: "all", label: "Tất cả" },
+  { value: "light", label: "Nhẹ" },
+  { value: "deep", label: "Sâu" },
+  { value: "bold", label: "Táo bạo" },
+];
 
-export function DeepTalkGame() {
-  const [deckId, setDeckId] = useState<DeepTalkDeckId>("flirty");
-  const [intensity, setIntensity] = useState<IntensityFilter>("all");
-  const [shuffleSeed, setShuffleSeed] = useState(0);
-  const [index, setIndex] = useState(0);
-  const [isFlinging, setIsFlinging] = useState(false);
+function cardsFor({ deckId, intensity }: DeckSetup): DeepTalkCard[] {
+  return DEEP_TALK_CARDS.filter(
+    (c) => c.deckId === deckId && (intensity === "all" || c.intensity === intensity)
+  );
+}
+
+interface SavedCards {
+  has: (id: string) => boolean;
+  toggle: (id: string) => void;
+  /** Null until something is saved. */
+  button: ReactNode;
+  sheet: ReactNode;
+}
+
+/** Cards somebody wants to come back to. Kept in memory on this phone only. */
+export function useSavedCards(): SavedCards {
   const [savedIds, setSavedIds] = useState<string[]>([]);
-  const [showSavedDrawer, setShowSavedDrawer] = useState(false);
+  const [savedOpen, setSavedOpen] = useState(false);
 
-  const activeDeck = useMemo(
-    () => DEEP_TALK_DECKS.find((d) => d.id === deckId) ?? DEEP_TALK_DECKS[0],
-    [deckId]
-  );
+  const toggle = (id: string) =>
+    setSavedIds((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]));
 
-  const cards = useMemo(() => {
-    const filtered = DEEP_TALK_CARDS.filter(
-      (c) =>
-        c.deckId === deckId &&
-        (intensity === "all" || c.intensity === intensity)
-    );
-    void shuffleSeed;
-    return shuffleItems(filtered);
-  }, [deckId, intensity, shuffleSeed]);
+  const button =
+    savedIds.length > 0 ? (
+      <button
+        type="button"
+        onClick={() => setSavedOpen(true)}
+        className="fp-pressable inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-hairline bg-paper px-4 text-[13px] font-bold text-ink shadow-row"
+      >
+        <Bookmark className="h-4 w-4 text-accent" strokeWidth={2.2} />
+        Câu đã lưu
+        <span className="tabular-nums text-accent-deep">{savedIds.length}</span>
+      </button>
+    ) : null;
 
-  const currentCard: DeepTalkCard | undefined = cards[index];
-  const isFinished = cards.length > 0 && index >= cards.length;
+  const sheet = savedOpen ? (
+    <BottomSheet
+      title="Câu đã lưu"
+      note="Chỉ giữ trong lúc chơi, đóng trang là tự xóa."
+      onClose={() => setSavedOpen(false)}
+    >
+      <SavedList ids={savedIds} onRemove={toggle} />
+    </BottomSheet>
+  ) : null;
 
-  const savedCards = useMemo(
-    () => DEEP_TALK_CARDS.filter((c) => savedIds.includes(c.id)),
-    [savedIds]
-  );
+  return { has: (id) => savedIds.includes(id), toggle, button, sheet };
+}
 
-  const handleSelectDeck = (nextDeck: DeepTalkDeckId) => {
-    setDeckId(nextDeck);
-    setIndex(0);
-    setShuffleSeed((s) => s + 1);
+export function DeepTalkGame({ onPair }: { onPair: () => void }) {
+  const [setup, setSetup] = useState<DeckSetup>({ deckId: "flirty", intensity: "all" });
+  const [stage, setStage] = useState<Stage>({ kind: "choose" });
+  const saved = useSavedCards();
+  const deck = DEEP_TALK_DECKS.find((d) => d.id === setup.deckId) ?? DEEP_TALK_DECKS[0];
+
+  const deal = () => {
+    setStage((prev) => ({
+      kind: "play",
+      cards: shuffleItems(cardsFor(setup)),
+      index: 0,
+      deal: prev.kind === "play" ? prev.deal + 1 : 0,
+    }));
+    window.scrollTo({ top: 0 });
   };
 
-  const handleSelectIntensity = (nextIntensity: IntensityFilter) => {
-    setIntensity(nextIntensity);
-    setIndex(0);
-  };
-
-  const handleNext = () => {
-    if (isFlinging) return;
-    setIsFlinging(true);
-    setTimeout(() => {
-      setIsFlinging(false);
-      setIndex((prev) => prev + 1);
-    }, 185);
-  };
-
-  const handleReshuffle = () => {
-    setIndex(0);
-    setShuffleSeed((s) => s + 1);
-  };
-
-  const toggleSave = (cardId: string) => {
-    setSavedIds((prev) =>
-      prev.includes(cardId)
-        ? prev.filter((id) => id !== cardId)
-        : [...prev, cardId]
-    );
-  };
-
-  const isCurrentSaved = currentCard ? savedIds.includes(currentCard.id) : false;
-  const progressPercent =
-    cards.length > 0 ? Math.min(100, Math.round(((index + 1) / cards.length) * 100)) : 0;
+  const next = () =>
+    setStage((prev) => {
+      if (prev.kind !== "play") return prev;
+      return prev.index + 1 < prev.cards.length
+        ? { ...prev, index: prev.index + 1 }
+        : { kind: "done" };
+    });
 
   return (
-    <div className="mx-auto w-full max-w-md px-4 pt-3 pb-safe flex flex-col min-h-[calc(100dvh-60px)]">
-      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4">
-        {DEEP_TALK_DECKS.map((deck) => {
-          const active = deck.id === deckId;
-          return (
-            <button
+    <>
+      {stage.kind === "choose" ? (
+        <ChooseDeck setup={setup} onChange={setSetup} onStart={deal} onPair={onPair} savedButton={saved.button} />
+      ) : null}
+
+      {stage.kind === "play" ? (
+        <PlayDeck
+          cards={stage.cards}
+          index={stage.index}
+          deal={stage.deal}
+          saved={saved}
+          onNext={next}
+          onReshuffle={deal}
+          onBack={() => setStage({ kind: "choose" })}
+        />
+      ) : null}
+
+      {stage.kind === "done" ? (
+        <DeckDone
+          title={deck.title}
+          savedButton={saved.button}
+          onReplay={deal}
+          onBack={() => setStage({ kind: "choose" })}
+        />
+      ) : null}
+
+      {saved.sheet}
+    </>
+  );
+}
+
+function ChooseDeck({
+  setup,
+  onChange,
+  onStart,
+  onPair,
+  savedButton,
+}: {
+  setup: DeckSetup;
+  onChange: (next: DeckSetup) => void;
+  onStart: () => void;
+  onPair: () => void;
+  savedButton: ReactNode;
+}) {
+  return (
+    <div className="mx-auto flex fp-screen w-full max-w-md flex-col px-4 pb-safe pt-5">
+      <div className="fp-slide-in flex-1">
+        <h2 className="mb-5 px-1 text-[28px] leading-tight text-ink">Tối nay kể gì?</h2>
+
+        <div role="radiogroup" aria-label="Bộ câu hỏi" className="space-y-2.5">
+          {DEEP_TALK_DECKS.map((deck) => (
+            <VibeRow
               key={deck.id}
-              type="button"
-              onClick={() => handleSelectDeck(deck.id)}
-              className={`fp-pressable shrink-0 rounded-xl border pl-1.5 pr-3 py-1.5 text-left cursor-pointer flex items-center gap-2 ${
-                active
-                  ? "border-[#E9772F]/60 bg-[#F98B3E]/16 text-[#34283E]"
-                  : "border-[#4A2A1E]/20 bg-[#FFF1DC] text-[#8A7682] hover:border-[#4A2A1E]/40"
-              }`}
+              {...DECK_LOOK[deck.id]}
+              title={deck.title}
+              subtitle={deck.subtitle}
+              tag={deck.isSpicy ? "18+" : undefined}
+              picked={setup.deckId === deck.id}
+              onPick={() => onChange({ ...setup, deckId: deck.id })}
+            />
+          ))}
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-1">
+          <span className="text-sm font-bold text-ink">Mức độ</span>
+          <Segmented
+            label="Mức độ"
+            value={setup.intensity}
+            onChange={(intensity) => onChange({ ...setup, intensity })}
+            options={INTENSITY_OPTIONS}
+          />
+        </div>
+
+        <PairButton onClick={onPair} className="mt-5" />
+        {savedButton ? <div className="mt-3 flex justify-center">{savedButton}</div> : null}
+      </div>
+
+      <div className="pt-6">
+        <BigButton onClick={onStart}>Rút lá đầu tiên</BigButton>
+      </div>
+    </div>
+  );
+}
+
+function DeckProgress({ index, total }: { index: number; total: number }) {
+  const label = `Lá ${index + 1} trên ${total}`;
+  if (total <= MAX_STEPS) {
+    return (
+      <StepBar
+        label={label}
+        steps={Array.from({ length: total }, (_, i) => (i <= index ? "done" : "todo"))}
+      />
+    );
+  }
+  return (
+    <div role="img" aria-label={label} className="mx-1 h-1 overflow-hidden rounded-full bg-track">
+      <div
+        className="h-full rounded-full bg-accent transition-[width] duration-[450ms] ease-soft"
+        style={{ width: `${((index + 1) / total) * 100}%` }}
+      />
+    </div>
+  );
+}
+
+export function PlayDeck({
+  cards,
+  index,
+  deal = 0,
+  saved,
+  teller,
+  onNext,
+  onReshuffle,
+  onBack,
+}: {
+  cards: DeepTalkCard[];
+  index: number;
+  deal?: number;
+  saved: SavedCards;
+  /** On two phones: who answers this card first. */
+  teller?: ReactNode;
+  onNext: () => void;
+  onReshuffle?: () => void;
+  onBack: () => void;
+}) {
+  const [leaving, setLeaving] = useState(false);
+  const card = cards[index];
+  const isSaved = saved.has(card.id);
+  const quiet =
+    "fp-pressable inline-flex min-h-11 cursor-pointer items-center gap-1.5 px-2 text-[13px] font-bold text-muted";
+
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = setTimeout(() => {
+      setLeaving(false);
+      onNext();
+    }, FLING_MS);
+    return () => clearTimeout(timer);
+  }, [leaving]);
+
+  return (
+    <div className="mx-auto flex fp-screen w-full max-w-md flex-col px-4 pb-safe pt-3">
+      <DeckProgress index={index} total={cards.length} />
+
+      <div className="flex flex-1 flex-col justify-center py-5">
+        {teller}
+        <CardStack>
+          <div key={`${deal}-${card.id}`} className={leaving ? "fp-card-fling" : "fp-card-deal"}>
+            <QuestionCard
+              eyebrow={`${INTENSITY_LABEL[card.intensity]}, lá ${index + 1} / ${cards.length}`}
             >
-              <GameArt
-                art={ART.deepTalk.decks[deck.id]}
-                className={`h-12 w-auto ${active ? "" : "opacity-70"}`}
-                eager
-              />
-              <div>
-              <div className="text-xs font-semibold flex items-center gap-1.5">
-                <span>{deck.title}</span>
-                {deck.isSpicy ? (
-                  <span className="rounded px-1.5 py-0.2 bg-[#F98B3E]/25 text-[#C4581F] text-[9px] uppercase tracking-wide">
-                    18+
-                  </span>
+              <div className="flex min-h-[clamp(120px,40dvh-110px,215px)] flex-col items-center justify-center">
+                {card.prompt}
+                {card.followUp ? (
+                  <p className="mt-5 font-sans text-sm font-normal leading-relaxed text-muted">
+                    {card.followUp}
+                  </p>
                 ) : null}
               </div>
-              <div className="text-[10px] text-[#8A7682] mt-0.5">
-                {deck.audience}
-              </div>
-              </div>
-            </button>
-          );
-        })}
+            </QuestionCard>
+          </div>
+        </CardStack>
+
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            aria-pressed={isSaved}
+            onClick={() => saved.toggle(card.id)}
+            className={`fp-pressable inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-[13px] font-bold ${
+              isSaved
+                ? "border-accent-line bg-accent-soft text-accent-deep"
+                : "border-hairline bg-paper text-ink shadow-row"
+            }`}
+          >
+            <Bookmark
+              key={String(isSaved)}
+              className={`h-4 w-4 text-accent ${isSaved ? "fp-stamp" : ""}`}
+              fill={isSaved ? "currentColor" : "none"}
+              strokeWidth={2.2}
+            />
+            {isSaved ? "Đã lưu" : "Lưu câu này"}
+          </button>
+          {saved.button}
+        </div>
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          {(["all", "light", "deep", "bold"] as IntensityFilter[]).map((lvl) => {
-            const active = intensity === lvl;
-            return (
-              <button
-                key={lvl}
-                type="button"
-                onClick={() => handleSelectIntensity(lvl)}
-                className={`fp-pressable rounded-full px-2.5 py-1 text-[11px] font-medium cursor-pointer ${
-                  active
-                    ? "bg-[#34283E] text-[#FFFAF0]"
-                    : "bg-[#FFF1DC] text-[#8A7682] border border-[#4A2A1E]/20"
-                }`}
-              >
-                {INTENSITY_LABELS[lvl]}
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setShowSavedDrawer(true)}
-          className="fp-pressable shrink-0 inline-flex items-center gap-1.5 rounded-full border border-[#4A2A1E]/24 bg-[#FFF1DC] px-2.5 py-1 text-[11px] font-medium text-[#34283E] cursor-pointer"
-        >
-          <Bookmark className="w-3 h-3 text-[#C4581F]" strokeWidth={1.8} />
-          <span>{savedIds.length}</span>
+      <BigButton onClick={() => setLeaving(true)}>Lá tiếp theo</BigButton>
+      <div className="mt-1 flex items-center justify-between">
+        <button type="button" onClick={onBack} className={quiet}>
+          <ChevronLeft className="h-4 w-4" strokeWidth={2.4} />
+          Đổi bộ
         </button>
+        <button type="button" onClick={() => setLeaving(true)} className={quiet}>
+          Bỏ qua câu này
+        </button>
+        {onReshuffle ? (
+          <button type="button" onClick={onReshuffle} className={quiet}>
+            <Shuffle className="h-4 w-4" strokeWidth={2.2} />
+            Xào lại
+          </button>
+        ) : null}
       </div>
-
-      <div className="flex-1 flex flex-col justify-center py-5">
-        {isFinished || !currentCard ? (
-          <div className="fp-card fp-card-enter rounded-3xl p-6 text-center">
-            <AnimatedArt
-              art={ART.deepTalk.shuffle}
-              still={ART.deepTalk.cardBack}
-              className="mx-auto h-28 w-auto object-contain mb-3"
-            />
-            <h2 className="text-lg font-bold text-[#34283E]">
-              Hết bộ "{activeDeck.title}" rồi!
-            </h2>
-            <p className="mt-1.5 text-sm text-[#8A7682] leading-relaxed">
-              Hai bạn đã đi qua toàn bộ câu hỏi trong bộ này. Trộn lại để chơi tiếp hoặc đổi sang một chủ đề khác nhé.
-            </p>
-            <button
-              type="button"
-              onClick={handleReshuffle}
-              className="fp-pressable mt-5 w-full rounded-2xl fp-btn-primary bg-[#F98B3E] px-4 py-3 text-sm font-semibold text-[#34283E] inline-flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" strokeWidth={2} />
-              Trộn lại bộ thẻ
-            </button>
-          </div>
-        ) : (
-          <div className="relative pt-2 pb-1 mx-auto w-full max-w-[300px]">
-            {/* Physical deck stack (pack card backs) peeking underneath */}
-            <GameArt
-              art={ART.deepTalk.cardBack}
-              className="absolute inset-0 w-full h-full rotate-[5deg] scale-[0.95] opacity-60"
-              eager
-            />
-            <GameArt
-              art={ART.deepTalk.cardBack}
-              className="absolute inset-0 w-full h-full -rotate-[3deg] scale-[0.98] opacity-85"
-              eager
-            />
-
-            <div
-              key={`${currentCard.id}-${shuffleSeed}`}
-              style={{
-                backgroundImage: `url(${ART.deepTalk.cardFront.src})`,
-                backgroundSize: "100% 100%",
-              }}
-              className={`relative z-10 aspect-[3/4] px-[13%] pt-[22%] pb-[10%] flex flex-col justify-between text-[#3B2A22] drop-shadow-[0_14px_22px_rgba(74,42,30,0.3)] ${
-                isFlinging ? "fp-card-fling" : "fp-card-deal"
-              }`}
-            >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <GameArt
-                  art={ART.deepTalk.intensity[currentCard.intensity]}
-                  alt={CARD_BADGE[currentCard.intensity]}
-                  className="h-8 w-auto -ml-1"
-                  eager
-                />
-              </div>
-              <span className="text-[11px] tabular-nums text-[#8A7682]">
-                {index + 1} / {cards.length}
-              </span>
-            </div>
-
-            <div className="my-3">
-              <p className="text-lg font-semibold text-[#3B2A22] leading-relaxed">
-                {currentCard.prompt}
-              </p>
-              {currentCard.followUp ? (
-                <p className="mt-3 rounded-xl bg-[#4A2A1E]/12 px-3 py-2 text-xs text-[#6B4E40] leading-relaxed">
-                  Gợi ý hỏi thêm: {currentCard.followUp}
-                </p>
-              ) : null}
-            </div>
-
-            <div>
-              <div className="h-1 w-full rounded-full bg-[#34283E] overflow-hidden mb-2">
-                <div
-                  className="h-full rounded-full fp-btn-primary bg-[#F98B3E] transition-all duration-300"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-              <div className="flex items-center justify-end text-[11px] text-[#8A7682]">
-                <button
-                  type="button"
-                  onClick={() => toggleSave(currentCard.id)}
-                  className={`fp-pressable inline-flex items-center gap-1 rounded-lg px-2 py-1 font-semibold cursor-pointer ${
-                    isCurrentSaved
-                      ? "text-[#8A7682] bg-[#34283E]"
-                      : "text-[#8A7682] hover:text-[#3B2A22]"
-                  }`}
-                >
-                  {isCurrentSaved ? (
-                    <GameArt art={ART.deepTalk.saved} className="h-3.5 w-auto" eager />
-                  ) : (
-                    <Bookmark className="w-3.5 h-3.5" strokeWidth={1.8} />
-                  )}
-                  {isCurrentSaved ? "Đã lưu" : "Lưu câu hay"}
-                </button>
-              </div>
-            </div>
-          </div>
-          </div>
-        )}
-      </div>
-
-      {!isFinished && currentCard ? (
-        <div className="grid grid-cols-[auto_1fr_auto] gap-2.5 pt-1">
-          <button
-            type="button"
-            onClick={handleReshuffle}
-            title="Trộn lại bộ thẻ"
-            className="fp-pressable rounded-2xl border border-[#4A2A1E]/24 bg-[#FFF1DC] px-3.5 py-3.5 text-[#5B4A55] flex items-center justify-center cursor-pointer"
-          >
-            <Shuffle className="w-4 h-4" strokeWidth={1.8} />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleNext}
-            className="fp-pressable rounded-2xl fp-btn-primary bg-[#F98B3E] px-5 py-3.5 text-sm font-semibold text-[#34283E] inline-flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <span>Thẻ tiếp theo</span>
-            <ChevronRight className="w-4 h-4" strokeWidth={2.2} />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleNext}
-            title="Bỏ qua không phán xét"
-            className="fp-pressable rounded-2xl border border-[#4A2A1E]/24 bg-[#FFF1DC] px-3.5 py-3.5 text-xs font-medium text-[#8A7682] inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <SkipForward className="w-4 h-4" strokeWidth={1.8} />
-            <span>Bỏ qua</span>
-          </button>
-        </div>
-      ) : null}
-
-      {showSavedDrawer ? (
-        <div className="fixed inset-0 z-50 bg-[#34283E]/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
-          <div className="fp-card w-full max-w-md max-h-[75dvh] rounded-3xl p-5 flex flex-col">
-            <div className="flex items-center justify-between pb-3 border-b border-[#4A2A1E]/20">
-              <div>
-                <h3 className="text-sm font-semibold text-[#34283E]">
-                  Câu hỏi đã đánh dấu ({savedCards.length})
-                </h3>
-                <p className="text-[11px] text-[#8A7682]">
-                  Chỉ giữ trong phiên chơi hiện tại, tự xóa khi đóng trang.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowSavedDrawer(false)}
-                className="fp-pressable p-2 rounded-xl bg-[#FFF1DC] text-[#5B4A55] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="mt-3 space-y-2.5 overflow-y-auto pr-1">
-              {savedCards.length === 0 ? (
-                <div className="py-6 text-center">
-                <GameArt art={ART.deepTalk.saved} className="mx-auto h-12 w-auto opacity-80 mb-3" />
-                <p className="text-xs text-[#8A7682]">
-                  Bạn chưa đánh dấu câu nào. Nhấn "Lưu câu hay" trên thẻ để giữ lại thảo luận sau nhé.
-                </p>
-                </div>
-              ) : (
-                savedCards.map((card) => (
-                  <div
-                    key={card.id}
-                    className="rounded-2xl border border-[#4A2A1E]/20 bg-[#FFF1DC] p-3.5 flex items-start justify-between gap-3"
-                  >
-                    <p className="text-xs text-[#34283E] leading-relaxed">
-                      {card.prompt}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => toggleSave(card.id)}
-                      className="text-[#8A7682] hover:text-[#C4581F] p-1 shrink-0 cursor-pointer"
-                      title="Bỏ lưu"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      ) : null}
     </div>
+  );
+}
+
+export function DeckDone({
+  title,
+  savedButton,
+  onReplay,
+  onBack,
+}: {
+  title: string;
+  savedButton: ReactNode;
+  onReplay: () => void;
+  onBack: () => void;
+}) {
+  return (
+    <div className="mx-auto flex fp-screen w-full max-w-md flex-col px-4 pb-safe">
+      <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
+        <GameArt art={ART.lobby["deep-talk"]} className="fp-stamp h-[clamp(100px,19dvh,148px)] w-auto" eager />
+        <h2 className="fp-rise mt-7 text-[28px] leading-tight text-ink">
+          Hết bộ <span className="text-accent">{title}</span> rồi
+        </h2>
+        <p className="fp-rise mt-3 max-w-[290px] text-[15px] leading-relaxed text-muted">
+          Còn chuyện nào đang kể dở thì cứ kể tiếp nhé.
+        </p>
+        {savedButton ? <div className="fp-rise mt-6">{savedButton}</div> : null}
+      </div>
+      <div className="space-y-2.5">
+        <BigButton onClick={onReplay}>Xào lại chơi tiếp</BigButton>
+        <BigButton tone="secondary" onClick={onBack}>
+          Đổi bộ khác
+        </BigButton>
+      </div>
+    </div>
+  );
+}
+
+function SavedList({ ids, onRemove }: { ids: string[]; onRemove: (id: string) => void }) {
+  const cards = DEEP_TALK_CARDS.filter((c) => ids.includes(c.id));
+  if (cards.length === 0) {
+    return (
+      <p className="py-8 text-center text-[15px] leading-relaxed text-muted">
+        Chưa có câu nào ở đây. Chạm “Lưu câu này” dưới lá bài để giữ lại nhé.
+      </p>
+    );
+  }
+  return (
+    <ul className="divide-y divide-hairline">
+      {cards.map((card) => (
+        <li key={card.id} className="flex items-start gap-2 py-3">
+          <p className="min-w-0 flex-1 py-2 font-serif text-[17px] font-bold leading-snug text-ink">
+            {card.prompt}
+          </p>
+          <button
+            type="button"
+            aria-label={`Bỏ lưu: ${card.prompt}`}
+            onClick={() => onRemove(card.id)}
+            className="fp-pressable -mr-2 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted"
+          >
+            <X className="h-4.5 w-4.5" strokeWidth={2.2} />
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

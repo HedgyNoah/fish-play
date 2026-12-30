@@ -1,55 +1,60 @@
-import { useEffect, useRef, useState } from "react";
-import { RefreshCw, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { RefreshCw, Volume2, VolumeX } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import { BOMB_CATEGORIES, BOMB_MINI_PENALTIES } from "../data/bombCategories.ts";
-import { generateBombDurationMs, pickNextDistinct } from "../lib/deckUtils.ts";
+import { HANDOVER_MS, isUrgent, lightFuse, passBomb, type BombFuse } from "../lib/bombEngine.ts";
+import { pickNextDistinct } from "../lib/deckUtils.ts";
 import { ART } from "../lib/playAssets.ts";
-import { playBoomSound, playTickSound } from "../lib/sound.ts";
+import { buzz, playBoomSound, playTickSound } from "../lib/sound.ts";
 import type { BombCategory } from "../types/play.ts";
 import { GameArt } from "./GameArt.tsx";
+import { BigButton, Eyebrow, IconButton, QuestionCard } from "./ui.tsx";
 
 type BombPhase = "idle" | "running" | "exploded";
 
 export function BombPassGame() {
   const [phase, setPhase] = useState<BombPhase>("idle");
   const [category, setCategory] = useState<BombCategory>(BOMB_CATEGORIES[0]);
-  const [passCount, setPassCount] = useState(0);
+  const [passes, setPasses] = useState(0);
+  const [handingOver, setHandingOver] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [isUrgent, setIsUrgent] = useState(false);
+  const [urgent, setUrgent] = useState(false);
   const [penalty, setPenalty] = useState(BOMB_MINI_PENALTIES[0]);
 
-  const fuseEndRef = useRef<number>(0);
+  const fuseRef = useRef<BombFuse>(lightFuse(0));
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
 
   useEffect(() => {
     if (phase !== "running") return;
+    let timer: ReturnType<typeof setTimeout>;
 
-    const tickInterval = setInterval(() => {
-      const remaining = fuseEndRef.current - Date.now();
-      if (remaining <= 0) {
-        clearInterval(tickInterval);
+    const beat = () => {
+      const now = Date.now();
+      const left = fuseRef.current.endsAt - now;
+      if (left <= 0) {
         setPhase("exploded");
-        setIsUrgent(false);
-        const randomPenalty =
-          BOMB_MINI_PENALTIES[
-            Math.floor(Math.random() * BOMB_MINI_PENALTIES.length)
-          ] ?? BOMB_MINI_PENALTIES[0];
-        setPenalty(randomPenalty);
-        if (!mutedRef.current) {
-          playBoomSound();
-        }
+        setUrgent(false);
+        setPenalty(BOMB_MINI_PENALTIES[Math.floor(Math.random() * BOMB_MINI_PENALTIES.length)]);
+        buzz([90, 40, 260]);
+        if (!mutedRef.current) playBoomSound();
         return;
       }
+      const hot = isUrgent(fuseRef.current, now);
+      setUrgent(hot);
+      if (!mutedRef.current) playTickSound(hot);
+      timer = setTimeout(beat, Math.min(hot ? 340 : 650, left));
+    };
 
-      const urgentNow = remaining < 4500;
-      setIsUrgent(urgentNow);
-      if (!mutedRef.current) {
-        playTickSound(urgentNow);
-      }
-    }, 650);
-
-    return () => clearInterval(tickInterval);
+    beat();
+    return () => clearTimeout(timer);
   }, [phase]);
+
+  useEffect(() => {
+    if (!handingOver) return;
+    const timer = setTimeout(() => setHandingOver(false), HANDOVER_MS);
+    return () => clearTimeout(timer);
+  }, [handingOver, passes]);
 
   const pickNewCategory = () => {
     const next = pickNextDistinct(BOMB_CATEGORIES, category.id);
@@ -57,180 +62,151 @@ export function BombPassGame() {
   };
 
   const startBomb = () => {
-    const duration = generateBombDurationMs(12000, 26000);
-    fuseEndRef.current = Date.now() + duration;
-    setPassCount(0);
-    setIsUrgent(false);
+    fuseRef.current = lightFuse(Date.now());
+    setPasses(0);
+    setHandingOver(false);
     setPhase("running");
-    if (!muted) playTickSound(false);
   };
 
   const handlePass = () => {
-    if (phase !== "running") return;
-    setPassCount((c) => c + 1);
-    if (!muted) playTickSound(isUrgent);
+    const next = passBomb(fuseRef.current, Date.now());
+    if (next === fuseRef.current) return;
+    fuseRef.current = next;
+    setPasses(next.passes);
+    setHandingOver(true);
+    buzz(25);
   };
 
+  const running = phase === "running";
+
   return (
-    <div
-      className={`mx-auto w-full max-w-md px-4 pt-3 pb-safe flex flex-col min-h-[calc(100dvh-60px)] transition-shadow duration-300 ${
-        isUrgent && phase === "running"
-          ? "shadow-[inset_0_0_80px_rgba(239,68,68,0.35)]"
-          : ""
-      }`}
-    >
-      <div className="flex items-center justify-between gap-2 mb-4">
+    <div className="mx-auto flex fp-screen w-full max-w-md flex-col px-4 pb-safe pt-1">
+      {/* In body so it also covers the top bar, which sits above <main>. */}
+      {createPortal(
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none fixed inset-0 z-40 bg-radial from-transparent from-45% to-accent/30 transition-opacity duration-700 ${
+            running && urgent ? "opacity-100" : "opacity-0"
+          }`}
+        />,
+        document.body
+      )}
+
+      <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={pickNewCategory}
-          disabled={phase === "running"}
-          className="fp-pressable inline-flex items-center gap-1.5 rounded-xl border border-[#4A2A1E]/24 bg-[#FFF1DC] disabled:opacity-40 px-3 py-2 text-xs font-medium text-[#34283E] cursor-pointer"
+          disabled={running}
+          className="fp-pressable inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-hairline bg-paper px-4 text-[13px] font-bold text-ink shadow-row disabled:cursor-default disabled:opacity-40"
         >
-          <RefreshCw className="w-3.5 h-3.5 text-[#2F7D5D]" />
+          <RefreshCw className="h-4 w-4 text-accent" strokeWidth={2.2} />
           Đổi chủ đề
         </button>
-
-        <button
-          type="button"
+        <IconButton
+          aria-label="Tắt tiếng"
+          aria-pressed={muted}
           onClick={() => setMuted((m) => !m)}
-          className="fp-pressable inline-flex items-center gap-1.5 rounded-xl border border-[#4A2A1E]/24 bg-[#FFF1DC] px-3 py-2 text-xs font-medium text-[#8A7682] cursor-pointer"
         >
           {muted ? (
-            <>
-              <VolumeX className="w-3.5 h-3.5" />
-              Đang tắt tiếng
-            </>
+            <VolumeX className="h-4.5 w-4.5 text-muted" strokeWidth={2.2} />
           ) : (
-            <>
-              <Volume2 className="w-3.5 h-3.5 text-[#C4581F]" />
-              Âm thanh bật
-            </>
+            <Volume2 className="h-4.5 w-4.5 text-accent" strokeWidth={2.2} />
           )}
-        </button>
+        </IconButton>
       </div>
 
-      {/* Pack "Chủ đề" card with this round's topic written in its window */}
-      <div
-        className={`relative mx-auto w-[168px] aspect-[303/400] ${
-          phase === "exploded" ? "hidden" : ""
-        }`}
-      >
-        <GameArt art={ART.bomb.topic} className="absolute inset-0 w-full h-full" eager />
-        <div className="absolute left-[10%] right-[10%] top-[26%] bottom-[9%] flex flex-col items-center justify-center text-center">
-          <h2 className="text-base font-bold leading-snug text-[#3B2A22]">
-            {category.topic}
-          </h2>
-          <p className="mt-1.5 text-[10px] leading-snug text-[#7A5E4E]">
-            {category.example}
-          </p>
-        </div>
-      </div>
-
-      {/* Illustrated Bomb Stage */}
-      <div className="flex-1 flex flex-col items-center justify-center py-6 relative">
-        {phase === "exploded" ? (
-          <>
-            <div className="fp-boom-ring pointer-events-none absolute w-40 h-40 rounded-full border-4 border-[#E9772F]" />
-            <div className="fp-card fp-card-glow fp-card-deal rounded-3xl p-5 text-center w-full relative z-10">
-              <GameArt
-                art={ART.bomb.explosion}
-                className="mx-auto h-24 w-auto -mt-1 mb-2"
-                eager
-              />
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EF4444]/20 border border-[#EF4444]/40 px-3 py-1 text-xs font-bold text-[#C4581F] mb-3">
-                BÙM! HẾT GIỜ!
-              </div>
-              <h3 className="text-xl font-bold text-[#34283E]">
-                Người đang cầm máy dính bom!
-              </h3>
-              <p className="mt-1 text-xs text-[#8A7682]">
-                Cả phòng đã chuyền qua {passCount} lượt.
-              </p>
-
-              {/* Pack "Phạt vui" card with the penalty written in its window */}
-              <div className="relative mx-auto mt-4 w-[150px] aspect-[303/400]">
-                <GameArt art={ART.bomb.penalty} className="absolute inset-0 w-full h-full" eager />
-                <p className="absolute left-[10%] right-[10%] top-[26%] bottom-[9%] flex items-center justify-center text-center text-xs font-semibold leading-snug text-[#3B2A22]">
-                  {penalty}
-                </p>
-              </div>
-
-              <div className="mt-5 grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    pickNewCategory();
-                    startBomb();
-                  }}
-                  className="fp-pressable rounded-2xl fp-btn-primary bg-[#F98B3E] py-3 text-sm font-bold text-[#34283E] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  Vòng mới
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    pickNewCategory();
-                    setPhase("idle");
-                  }}
-                  className="fp-pressable rounded-2xl border border-[#4A2A1E]/24 bg-[#FFF1DC] py-3 text-sm font-semibold text-[#34283E] cursor-pointer"
-                >
-                  Đổi chủ đề trước
-                </button>
-              </div>
+      {phase === "exploded" ? (
+        <div className="relative -mx-4 flex flex-1 items-center justify-center overflow-x-clip px-4 py-4">
+          <div className="fp-boom-ring pointer-events-none absolute h-40 w-40 rounded-full border-4 border-accent-line" />
+          <section className="fp-card fp-blush fp-card-deal relative w-full rounded-[26px] px-5 pb-5 pt-6 text-center">
+            <GameArt
+              art={ART.bomb.explosion}
+              className="mx-auto h-[clamp(68px,12dvh,100px)] w-auto"
+              eager
+            />
+            <h2 className="mt-3 text-[20px] leading-tight text-ink">Bom nổ trên tay bạn!</h2>
+            <p className="mt-1 text-[13px] text-muted">Bom đã được chuyền {passes} lượt.</p>
+            <Eyebrow lines className="mt-5">
+              Phạt vui
+            </Eyebrow>
+            <p className="mt-2.5 text-balance font-serif text-[25px] font-bold leading-[1.35] lining-nums text-accent-deep">
+              {penalty}
+            </p>
+            <div className="mt-5 grid gap-2.5">
+              <BigButton
+                onClick={() => {
+                  pickNewCategory();
+                  startBomb();
+                }}
+              >
+                Chơi vòng mới
+              </BigButton>
+              <BigButton
+                tone="secondary"
+                onClick={() => {
+                  pickNewCategory();
+                  setPhase("idle");
+                }}
+              >
+                Đổi chủ đề trước
+              </BigButton>
             </div>
-          </>
-        ) : (
-          <div className="text-center flex flex-col items-center">
+          </section>
+        </div>
+      ) : (
+        <>
+          <QuestionCard key={category.id} className="fp-card-deal mt-4" eyebrow="Chủ đề">
+            <h2 className="text-[24px] leading-[1.3]">{category.topic}</h2>
+            <p className="mt-2 font-sans text-[13px] font-normal leading-relaxed text-muted">
+              {category.example}
+            </p>
+          </QuestionCard>
+
+          <div className="flex flex-1 flex-col items-center justify-center py-4 text-center">
             <button
               type="button"
-              onClick={phase === "running" ? handlePass : startBomb}
-              style={
-                {
-                  "--beat-ms": isUrgent ? "340ms" : "760ms",
-                } as React.CSSProperties
-              }
-              className={`fp-pressable cursor-pointer ${
-                phase === "running" ? "fp-bomb-beat" : ""
-              }`}
+              onClick={running ? handlePass : startBomb}
+              className="fp-pressable flex w-full cursor-pointer flex-col items-center rounded-[26px] py-2"
             >
-              {phase === "running" ? (
-                // Still art on purpose: the pack fuse.gif loops through its own
-                // explosion every ~2s, which would fake a blast and hint the timer.
-                <GameArt
-                  art={ART.bomb.lit}
-                  alt="Bom đang cháy ngòi"
-                  eager
-                  className={`h-[190px] w-auto ${
-                    isUrgent ? "drop-shadow-[0_0_22px_rgba(239,68,68,0.85)]" : ""
-                  }`}
-                />
-              ) : (
-                <GameArt
-                  art={ART.bomb.hero}
-                  alt="Fish cầm quả bom"
-                  className="h-[160px] w-auto"
-                  eager
-                />
-              )}
-              <span className="mt-2 block text-sm font-extrabold text-[#34283E]">
-                {phase === "running" ? "ĐÃ NÓI · CHUYỀN!" : "CHÂM NGÒI BOM"}
+              <span key={passes} className={handingOver ? "fp-bomb-toss" : ""}>
+              <span
+                style={{ "--beat-ms": urgent ? "340ms" : "760ms" } as CSSProperties}
+                className={`block ${running ? "fp-bomb-beat" : ""}`}
+              >
+                {running ? (
+                  // Still art on purpose: the pack fuse.gif loops through its own
+                  // explosion every ~2s, which would fake a blast and hint the timer.
+                  <GameArt
+                    art={ART.bomb.lit}
+                    alt="Bom đang cháy ngòi"
+                    eager
+                    className="h-[clamp(112px,44dvh-140px,220px)] w-auto"
+                  />
+                ) : (
+                  <GameArt
+                    art={ART.bomb.hero}
+                    alt="Fish cầm quả bom"
+                    eager
+                    className="h-[clamp(112px,44dvh-140px,190px)] w-auto"
+                  />
+                )}
               </span>
-              <span className="block text-[11px] text-[#8A7682]">
-                {phase === "running"
-                  ? `Đã chuyền ${passCount} lượt`
-                  : "Chạm để bắt đầu (12–26s)"}
+              </span>
+              <span className="mt-3 block font-serif text-[26px] font-bold leading-tight text-ink">
+                {!running ? "Chạm để châm ngòi" : handingOver ? "Bom sang tay" : "Nói xong thì chạm!"}
+              </span>
+              <span className="mt-1 block text-[13px] tabular-nums text-muted">
+                {running ? `Đã chuyền ${passes} lượt` : "Mỗi lần chuyền, ngòi cháy nhanh thêm"}
               </span>
             </button>
-
-            <p className="mt-3 text-xs text-[#8A7682] max-w-xs leading-relaxed">
-              {phase === "running"
-                ? "Nói nhanh 1 đáp án không trùng rồi chạm quả bom & chuyền máy ngay!"
-                : "Nói nhanh 1 từ thuộc chủ đề rồi chuyền máy cho người kế tiếp trước khi bom nổ."}
+            <p className="mt-2 max-w-[290px] text-[13px] leading-relaxed text-muted">
+              {running
+                ? "Nói một đáp án chưa ai nói nhé."
+                : "Nói nhanh một từ thuộc chủ đề rồi chuyền máy trước khi bom nổ."}
             </p>
           </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }

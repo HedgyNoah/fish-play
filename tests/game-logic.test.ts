@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { parseQrGuestContext } from "../src/lib/qrContext.ts";
 import {
   drawWithoutRepeat,
-  generateBombDurationMs,
   getCompatibilityVerdict,
   pickNextDistinct,
   shuffleItems,
@@ -12,6 +11,16 @@ import { DEEP_TALK_CARDS } from "../src/data/deepTalkDecks.ts";
 import { TRUTH_OR_DARE_PROMPTS } from "../src/data/truthOrDare.ts";
 import { QUIZ_QUESTIONS } from "../src/data/compatibilityQuiz.ts";
 import { BOMB_CATEGORIES } from "../src/data/bombCategories.ts";
+import {
+  questionText,
+  quizReducer,
+  scoreQuiz,
+  startQuiz,
+  type QuizPick,
+  type QuizStyle,
+} from "../src/lib/quizEngine.ts";
+import { lightFuse, passBomb } from "../src/lib/bombEngine.ts";
+import { nextTapPos } from "../src/lib/useTapMatch.ts";
 import { createPirateBarrel, stabPirateSlot } from "../src/lib/pirateEngine.ts";
 import { checkCaroWinner, createCaroBoard } from "../src/lib/caroEngine.ts";
 import {
@@ -103,10 +112,36 @@ test("getCompatibilityVerdict handles boundaries and zero total safely", () => {
   assert.equal(getCompatibilityVerdict(1, 5).title, "Hai thế giới thú vị");
 });
 
-test("generateBombDurationMs stays within configured bounds", () => {
-  assert.equal(generateBombDurationMs(12000, 26000, () => 0), 12000);
-  assert.equal(generateBombDurationMs(12000, 26000, () => 0.5), 19000);
-  assert.equal(generateBombDurationMs(12000, 26000, () => 1), 26000);
+/** Plays one round and returns how many passes the bomb survived. */
+function playBomb(rng: () => number, msPerTurn: number): number {
+  let fuse = lightFuse(0, rng);
+  for (let now = 0; now < fuse.endsAt; now += msPerTurn) fuse = passBomb(fuse, now);
+  return fuse.passes;
+}
+
+test("hammering the bomb cannot stretch a round past 14 passes", () => {
+  for (let i = 0; i <= 100; i += 1) {
+    const passes = playBomb(() => i / 100, 40);
+    assert.ok(passes >= 5 && passes <= 14, `${passes} passes`);
+  }
+});
+
+test("answering at a normal pace ends the round in 3 to 8 passes", () => {
+  for (let i = 0; i <= 100; i += 1) {
+    const passes = playBomb(() => i / 100, 2500);
+    assert.ok(passes >= 3 && passes <= 8, `${passes} passes`);
+  }
+});
+
+test("a bomb nobody passes still goes off within 26 seconds", () => {
+  assert.equal(lightFuse(0, () => 0).endsAt, 12000);
+  assert.equal(lightFuse(0, () => 1).endsAt, 26000);
+});
+
+test("a double tap while the phone changes hands counts once", () => {
+  const fuse = passBomb(lightFuse(0, () => 1), 1000);
+  assert.equal(fuse.passes, 1);
+  assert.equal(passBomb(fuse, 1300), fuse);
 });
 
 test("content packs have unique IDs and valid structures", () => {
@@ -199,4 +234,101 @@ test("chessEngine generates 20 opening moves and detects Fool's Mate checkmate",
   state = applyChessMove(state, { from: { r: 0, c: 3 }, to: { r: 4, c: 7 } });
 
   assert.equal(getChessStatus(state), "checkmate");
+});
+
+function playQuiz(style: QuizStyle, count: number, first: QuizPick[], second: QuizPick[]) {
+  let state = startQuiz(QUIZ_QUESTIONS, style, count);
+  const handoffs: number[] = [];
+  for (const picks of [first, second]) {
+    assert.equal(state.stage.kind, "handoff");
+    if (state.stage.kind === "handoff") handoffs.push(state.stage.seat);
+    state = quizReducer(state, { type: "ready" });
+    for (const pick of picks) state = quizReducer(state, { type: "pick", pick });
+  }
+  return { state, handoffs };
+}
+
+test("quiz passes the phone once, then reveals every round before the report", () => {
+  const { state, handoffs } = playQuiz("match", 4, [0, 1, 2, 3], [0, 1, 0, 0]);
+  assert.deepEqual(handoffs, [0, 1]);
+
+  let current = state;
+  for (let round = 0; round < 4; round += 1) {
+    assert.deepEqual(current.stage, { kind: "reveal", round });
+    current = quizReducer(current, { type: "next" });
+  }
+  assert.deepEqual(current.stage, { kind: "report" });
+  assert.equal(scoreQuiz(current.game).matches, 2);
+});
+
+test("a skipped question is left out of the score for both people", () => {
+  const match = playQuiz("match", 3, [null, 1, 0], [2, 1, null]);
+  assert.equal(scoreQuiz(match.state.game).matches, 1);
+  assert.equal(scoreQuiz(match.state.game).total, 1);
+
+  // Seat 0 skips a question about themselves, so seat 1's guess is not marked wrong.
+  const guess = playQuiz("guess", 2, [null, 0], [0, 0]);
+  assert.deepEqual(scoreQuiz(guess.state.game).guessed, [
+    { right: 1, of: 1 },
+    { right: 0, of: 0 },
+  ]);
+});
+
+test("guess style splits the questions and credits the guesser", () => {
+  // Rounds 0-1 are about seat 0, so seat 1 guesses them. Rounds 2-3 are the reverse.
+  const { state } = playQuiz("guess", 4, [0, 0, 0, 1], [0, 0, 0, 0]);
+  assert.deepEqual(scoreQuiz(state.game).guessed, [
+    { right: 1, of: 2 },
+    { right: 2, of: 2 },
+  ]);
+});
+
+test("a late tap after the turn has ended changes nothing", () => {
+  const { state } = playQuiz("match", 2, [0, 0], [0, 0]);
+  assert.equal(quizReducer(state, { type: "pick", pick: 3 }), state);
+  assert.equal(quizReducer(state, { type: "ready" }), state);
+});
+
+test("questions address the person holding the phone and name the one being guessed", () => {
+  const names = ["An", "Linh"] as const;
+  const question = {
+    id: "t",
+    packId: "daily" as const,
+    question: "{who} thích món nào?",
+    options: ["a", "b", "c", "d"] as [string, string, string, string],
+  };
+  assert.equal(questionText({ question, subject: 1 }, names, 1), "Bạn thích món nào?");
+  assert.equal(questionText({ question, subject: 1 }, names, 0), "Linh thích món nào?");
+  assert.equal(questionText({ question, subject: "both" }, names, null), "Bạn thích món nào?");
+});
+
+test("no quiz text leaves the old 'người ấy' wording or a slot outside the question", () => {
+  for (const q of QUIZ_QUESTIONS) {
+    assert.ok(!/người ấy/i.test(q.question + q.options.join()), q.id);
+    assert.ok(!q.options.join().includes("{who}"), q.id);
+  }
+});
+
+test("tap match: equal tapping stays level, a win lands once and later taps change nothing", () => {
+  for (const rules of [
+    { step: 9.5, winAt: 95 },
+    { step: 9, winAt: 84 },
+  ]) {
+    assert.equal(nextTapPos(nextTapPos(0, "top", rules), "bottom", rules), 0);
+    for (const [side, goal] of [
+      ["top", -100],
+      ["bottom", 100],
+    ] as const) {
+      let pos = 0;
+      let taps = 0;
+      while (Math.abs(pos) < 100 && taps < 50) {
+        pos = nextTapPos(pos, side, rules);
+        taps += 1;
+      }
+      assert.equal(pos, goal);
+      assert.equal(taps, 10);
+      assert.equal(nextTapPos(pos, side, rules), goal);
+      assert.equal(nextTapPos(pos, side === "top" ? "bottom" : "top", rules), goal);
+    }
+  }
 });

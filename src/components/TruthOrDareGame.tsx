@@ -1,530 +1,662 @@
-import { useMemo, useState } from "react";
 import {
   ArrowRight,
+  Coffee,
+  Dices,
+  Flame,
+  MessageCircle,
+  PartyPopper,
   Plus,
   RefreshCw,
   Shield,
+  SlidersHorizontal,
+  Undo2,
   UserPlus,
+  Users,
   X,
+  Zap,
 } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { TRUTH_OR_DARE_PROMPTS } from "../data/truthOrDare.ts";
+import { PASTEL } from "../lib/pastels.ts";
 import { drawWithoutRepeat } from "../lib/deckUtils.ts";
 import { ART } from "../lib/playAssets.ts";
-import { GameArt } from "./GameArt.tsx";
 import type { TodMode, TodPrompt, TodType } from "../types/play.ts";
+import { GameArt } from "./GameArt.tsx";
+import { PairButton } from "./PairButton.tsx";
+import { BigButton, BottomSheet, CardStack, Eyebrow, Segmented, VibeRow } from "./ui.tsx";
 
-const MODE_LABELS: Record<TodMode, string> = {
-  spicy: "Táo bạo 18+",
-  party: "Tiệc đêm",
-  chill: "Chill",
+type Stage =
+  | { kind: "setup" }
+  | { kind: "turn" }
+  | { kind: "card"; prompt: TodPrompt; reshuffled: boolean; flipped: boolean };
+
+const MIN_PLAYERS = 2;
+const MAX_PLAYERS = 8;
+const SPIN_TICKS = 12;
+
+const MODES: {
+  id: TodMode;
+  title: string;
+  subtitle: string;
+  tag?: string;
+  tint: string;
+  deep: string;
+  icon: ReactNode;
+}[] = [
+  {
+    id: "spicy",
+    title: "Táo bạo",
+    subtitle: "Cho hai người muốn gần nhau hơn",
+    tag: "18+",
+    ...PASTEL.rose,
+    icon: <Flame />,
+  },
+  {
+    id: "party",
+    title: "Tiệc đêm",
+    subtitle: "Cả hội cùng quậy, càng đông càng vui",
+    ...PASTEL.lilac,
+    icon: <PartyPopper />,
+  },
+  {
+    id: "chill",
+    title: "Chill",
+    subtitle: "Nhẹ nhàng, ai chơi cũng được",
+    ...PASTEL.mint,
+    icon: <Coffee />,
+  },
+];
+
+const PLAYER_LOOK = [
+  PASTEL.rose,
+  PASTEL.sky,
+  PASTEL.mint,
+  PASTEL.sand,
+  PASTEL.lilac,
+  PASTEL.peach,
+];
+
+const TYPE_LOOK: Record<TodType, { label: string; icon: ReactNode }> = {
+  truth: { label: "Thật", icon: <MessageCircle /> },
+  dare: { label: "Thách", icon: <Zap /> },
 };
 
-export function TruthOrDareGame() {
-  const [players, setPlayers] = useState<string[]>(["Người 1", "Người 2"]);
-  const [newPlayerName, setNewPlayerName] = useState("");
-  const [mode, setMode] = useState<TodMode>("spicy");
-  const [activePlayerIndex, setActivePlayerIndex] = useState(0);
-  const [turnNumber, setTurnNumber] = useState(1);
-  const [isSpinning, setIsSpinning] = useState(false);
+const bucketOf = (mode: TodMode, type: TodType) => `${mode}:${type}`;
 
-  const [currentPrompt, setCurrentPrompt] = useState<TodPrompt | null>(null);
-  const [showLite, setShowLite] = useState(false);
+export const customPrompt = (mode: TodMode, type: TodType, text: string): TodPrompt => ({
+  id: `custom-${Date.now()}`,
+  mode,
+  type,
+  text,
+  liteAlternative: "Uống 1 ngụm để bỏ qua thử thách này.",
+});
 
-  // Track seen prompt IDs per `${mode}:${type}` so prompts never repeat until all cards in that deck are played
-  const [seenByBucket, setSeenByBucket] = useState<Record<string, string[]>>({});
-  const [reshuffleBanner, setReshuffleBanner] = useState(false);
+const nameOf = (players: string[], i: number) => players[i].trim() || `Người ${i + 1}`;
 
-  const [customPrompts, setCustomPrompts] = useState<TodPrompt[]>([]);
-  const [showCustomModal, setShowCustomModal] = useState(false);
-  const [customType, setCustomType] = useState<TodType>("dare");
-  const [customText, setCustomText] = useState("");
-
-  const allPrompts = useMemo(
-    () => [...TRUTH_OR_DARE_PROMPTS, ...customPrompts],
-    [customPrompts]
+function PlayerCircle({
+  players,
+  index,
+  className,
+}: {
+  players: string[];
+  index: number;
+  className: string;
+}) {
+  const { tint, deep } = PLAYER_LOOK[index % PLAYER_LOOK.length];
+  const [first] = players[index].trim().normalize("NFC");
+  return (
+    <span
+      aria-hidden="true"
+      style={{ backgroundColor: tint, color: deep }}
+      className={`flex shrink-0 items-center justify-center rounded-full font-serif font-bold leading-none ${className}`}
+    >
+      {first?.toLocaleUpperCase("vi") ?? index + 1}
+    </span>
   );
+}
 
-  const activePlayer = players[activePlayerIndex] ?? players[0] ?? "Người chơi";
-  const nextPlayerIndex = (activePlayerIndex + 1) % players.length;
-  const nextPlayer = players[nextPlayerIndex] ?? players[0] ?? "Người tiếp theo";
+export function TruthOrDareGame({ onPair }: { onPair: () => void }) {
+  const [stage, setStage] = useState<Stage>({ kind: "setup" });
+  // Blank names show as "Người 1", "Người 2".
+  const [players, setPlayers] = useState<string[]>(["", ""]);
+  const [mode, setMode] = useState<TodMode>("spicy");
+  const [active, setActive] = useState(0);
+  const [turn, setTurn] = useState(1);
+  const [seenByBucket, setSeenByBucket] = useState<Record<string, string[]>>({});
+  const [customPrompts, setCustomPrompts] = useState<TodPrompt[]>([]);
+  const [addingCard, setAddingCard] = useState(false);
 
-  const addPlayer = () => {
-    const trimmed = newPlayerName.trim().slice(0, 18);
-    if (!trimmed || players.length >= 8) return;
-    setPlayers((prev) => [...prev, trimmed]);
-    setNewPlayerName("");
+  const poolOf = (type: TodType) =>
+    [...TRUTH_OR_DARE_PROMPTS, ...customPrompts].filter((p) => p.mode === mode && p.type === type);
+
+  const go = (next: Stage) => {
+    setStage(next);
+    window.scrollTo({ top: 0 });
   };
 
   const removePlayer = (idx: number) => {
-    if (players.length <= 2) return;
-    setPlayers((prev) => prev.filter((_, i) => i !== idx));
-    setActivePlayerIndex(0);
+    setPlayers(players.filter((_, i) => i !== idx));
+    setActive(idx < active ? active - 1 : active % (players.length - 1));
   };
 
-  const spinRandomPlayer = () => {
-    if (players.length < 2 || isSpinning) return;
-    setIsSpinning(true);
-    setCurrentPrompt(null);
-    setShowLite(false);
-    setReshuffleBanner(false);
-
-    let ticks = 0;
-    const totalTicks = 8;
-    const interval = setInterval(() => {
-      ticks += 1;
-      setActivePlayerIndex(Math.floor(Math.random() * players.length));
-      if (ticks >= totalTicks) {
-        clearInterval(interval);
-        setIsSpinning(false);
-        setTurnNumber((t) => t + 1);
-      }
-    }, 75);
+  const startTurn = (player: number) => {
+    setActive(player);
+    setTurn((t) => t + 1);
+    go({ kind: "turn" });
   };
 
-  const advanceToNextPlayer = () => {
-    setActivePlayerIndex(nextPlayerIndex);
-    setTurnNumber((t) => t + 1);
-    setCurrentPrompt(null);
-    setShowLite(false);
-    setReshuffleBanner(false);
-  };
-
-  const drawPrompt = (choice: TodType | "random") => {
-    const resolvedType: TodType =
-      choice === "random"
-        ? Math.random() < 0.5
-          ? "truth"
-          : "dare"
-        : choice;
-
-    const bucketKey = `${mode}:${resolvedType}`;
-    const pool = allPrompts.filter(
-      (p) => p.mode === mode && p.type === resolvedType
-    );
-    const seen = seenByBucket[bucketKey] ?? [];
-
+  const draw = (type: TodType) => {
+    const bucket = bucketOf(mode, type);
     const { item, nextSeenIds, reshuffled } = drawWithoutRepeat(
-      pool,
-      seen,
-      currentPrompt?.id ?? null
+      poolOf(type),
+      seenByBucket[bucket] ?? [],
+      stage.kind === "card" ? stage.prompt.id : null
     );
-
-    setSeenByBucket((prev) => ({ ...prev, [bucketKey]: nextSeenIds }));
-    setCurrentPrompt(item);
-    setShowLite(false);
-    setReshuffleBanner(reshuffled);
+    if (!item) return;
+    setSeenByBucket((prev) => ({ ...prev, [bucket]: nextSeenIds }));
+    go({ kind: "card", prompt: item, reshuffled, flipped: false });
   };
 
-  const handleAddCustomPrompt = () => {
-    const trimmed = customText.trim();
-    if (!trimmed) return;
-    const created: TodPrompt = {
-      id: `custom-${Date.now()}`,
-      mode,
-      type: customType,
-      text: trimmed,
-      liteAlternative: "Uống 1 ngụm để bỏ qua thử thách này.",
-    };
-    const bucketKey = `${mode}:${customType}`;
-    setCustomPrompts((prev) => [created, ...prev]);
-    setSeenByBucket((prev) => ({
-      ...prev,
-      [bucketKey]: [...(prev[bucketKey] ?? []), created.id],
-    }));
-    setCurrentPrompt(created);
-    setCustomText("");
-    setShowCustomModal(false);
-    setShowLite(false);
-    setReshuffleBanner(false);
+  const addCustomCard = (type: TodType, text: string) => {
+    const prompt = customPrompt(mode, type, text);
+    const bucket = bucketOf(mode, type);
+    setCustomPrompts((prev) => [prompt, ...prev]);
+    setSeenByBucket((prev) => ({ ...prev, [bucket]: [...(prev[bucket] ?? []), prompt.id] }));
+    setAddingCard(false);
+    go({ kind: "card", prompt, reshuffled: false, flipped: false });
   };
 
-  const currentBucketStats = useMemo(() => {
-    if (!currentPrompt) return null;
-    const bucketKey = `${mode}:${currentPrompt.type}`;
-    const total = allPrompts.filter(
-      (p) => p.mode === mode && p.type === currentPrompt.type
-    ).length;
-    const used = (seenByBucket[bucketKey] ?? []).length;
-    return { used: Math.min(used, total), total };
-  }, [allPrompts, currentPrompt, mode, seenByBucket]);
+  if (stage.kind === "setup") {
+    return (
+      <Setup
+        players={players}
+        mode={mode}
+        onRename={(idx, name) => setPlayers(players.map((p, i) => (i === idx ? name : p)))}
+        onAdd={() => setPlayers([...players, ""])}
+        onRemove={removePlayer}
+        onMode={setMode}
+        onStart={() => go({ kind: "turn" })}
+        onPair={onPair}
+      />
+    );
+  }
 
+  const next = (active + 1) % players.length;
   return (
-    <div className="mx-auto w-full max-w-md px-4 pt-3 pb-safe flex flex-col min-h-[calc(100dvh-60px)]">
-      {/* Mode Switch (pack mode pills) */}
-      <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Chế độ chơi">
-        {(["spicy", "party", "chill"] as TodMode[]).map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="radio"
-            aria-checked={mode === m}
-            aria-label={MODE_LABELS[m]}
-            onClick={() => {
-              setMode(m);
-              setCurrentPrompt(null);
-              setReshuffleBanner(false);
-            }}
-            className={`fp-pressable rounded-full cursor-pointer ${
-              mode === m
-                ? "drop-shadow-[0_0_10px_rgba(224,122,66,0.55)]"
-                : "opacity-45 grayscale-[35%]"
-            }`}
-          >
-            <GameArt art={ART.truthOrDare.modes[m]} className="w-full h-auto" eager />
-          </button>
-        ))}
-      </div>
-
-      {/* Players Strip (numbered pack pills) */}
-      <div className="mt-3 rounded-2xl border border-[#4A2A1E]/20 bg-[#FFF1DC] p-3">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-[11px] font-medium text-[#8A7682]">
-            Người chơi ({players.length}/8)
-          </span>
-          <button
-            type="button"
-            onClick={() => setShowCustomModal(true)}
-            className="fp-pressable inline-flex items-center gap-1 rounded-xl border border-[#4A2A1E]/24 bg-[#FFF1DC] px-2.5 py-1.5 text-[11px] font-medium text-[#34283E] cursor-pointer shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5 text-[#C4581F]" />
-            <span>Thêm thẻ</span>
-          </button>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {players.map((player, idx) => {
-            const isActive = idx === activePlayerIndex;
-            const pill = ART.truthOrDare.players[idx] ?? ART.truthOrDare.players[0];
-            return (
-              <div
-                key={`${player}-${idx}`}
-                style={{
-                  backgroundImage: `url(${pill.src})`,
-                  backgroundSize: "100% 100%",
-                }}
-                className={`relative h-9 aspect-[480/133] flex items-center pl-[25%] pr-[8%] text-xs font-semibold text-[#3B2A22] transition rounded-full ${
-                  isActive
-                    ? "drop-shadow-[0_0_8px_rgba(224,122,66,0.8)] scale-105"
-                    : "opacity-75"
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActivePlayerIndex(idx);
-                    setCurrentPrompt(null);
-                  }}
-                  className="min-w-0 flex-1 truncate text-left cursor-pointer"
-                >
-                  {player}
-                </button>
-                {players.length > 2 ? (
-                  <button
-                    type="button"
-                    onClick={() => removePlayer(idx)}
-                    className="opacity-60 hover:opacity-100 cursor-pointer shrink-0"
-                    aria-label={`Xóa ${player}`}
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-
-        {players.length < 8 ? (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              addPlayer();
-            }}
-            className="mt-2.5 flex items-center gap-2"
-          >
-            <input
-              type="text"
-              value={newPlayerName}
-              onChange={(e) => setNewPlayerName(e.target.value)}
-              placeholder="Thêm tên người chơi (tối đa 8)..."
-              maxLength={18}
-              className="flex-1 rounded-xl border border-[#4A2A1E]/20 bg-[#FFFDF7] px-3 py-1.5 text-xs text-[#34283E] placeholder:text-[#8A7682] focus:outline-none focus:border-[#3E8F6E]"
-            />
-            <button
-              type="submit"
-              className="fp-pressable rounded-xl bg-[#FFF1DC] px-3 py-1.5 text-xs font-medium text-[#34283E] inline-flex items-center gap-1 cursor-pointer"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              Thêm
-            </button>
-          </form>
-        ) : null}
-      </div>
-
-      {/* Prominent Active Turn Banner */}
-      <div
-        key={`turn-${turnNumber}-${activePlayerIndex}`}
-        className="fp-card-enter mt-3 rounded-2xl border border-[#E9772F]/35 bg-[#F98B3E]/12 px-4 py-3 flex items-center justify-between gap-3"
-      >
-        <div className="min-w-0">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#C4581F]">
-            Lượt #{turnNumber} · Đưa máy cho
-          </div>
-          <div className="text-lg font-bold text-[#34283E] truncate">
-            {activePlayer}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={spinRandomPlayer}
-          disabled={isSpinning}
-          className="fp-pressable shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-[#E9772F]/40 bg-[#FFF1DC] pl-1.5 pr-3 py-1 text-xs font-semibold text-[#C4581F] cursor-pointer"
+    <div className="mx-auto flex fp-screen w-full max-w-md flex-col px-4 pb-safe pt-1">
+      <div className="flex justify-center gap-2">
+        <TopPill
+          icon={<SlidersHorizontal />}
+          aria-label="Tùy chỉnh người chơi và mức chơi"
+          onClick={() => go({ kind: "setup" })}
         >
-          <GameArt
-            art={ART.truthOrDare.spinner}
-            className={`w-7 h-7 ${isSpinning ? "motion-safe:animate-spin" : ""}`}
-            eager
-          />
-          {isSpinning ? "Đang quay..." : "Quay ngẫu nhiên"}
-        </button>
+          Tùy chỉnh
+        </TopPill>
+        <TopPill icon={<Plus />} onClick={() => setAddingCard(true)}>
+          Thêm thẻ
+        </TopPill>
       </div>
 
-      {/* Main Stage */}
-      <div className="flex-1 flex flex-col justify-center py-4">
-        {currentPrompt ? (
-          <div className="relative pt-2 pb-1 fp-perspective">
-            {/* Layered deck peeking underneath */}
-            <div className="pointer-events-none absolute inset-x-5 top-5 bottom-0 rounded-3xl bg-[#FFF1DC] border border-[#4A2A1E]/16 rotate-[3deg] scale-[0.94] opacity-55" />
-            <div className="pointer-events-none absolute inset-x-2.5 top-3.5 bottom-0.5 rounded-3xl bg-[#FFF1DC] border border-[#4A2A1E]/24 -rotate-[2deg] scale-[0.97] opacity-80" />
-
-            <div key={currentPrompt.id} className="relative z-10 fp-card-deal">
-              <div
-                className={`relative min-h-[270px] fp-preserve-3d ${
-                  showLite ? "fp-rotate-y-180" : ""
-                }`}
-              >
-                {/* FRONT FACE: Original Truth / Dare */}
-                <div className="fp-card fp-card-glow fp-backface-hidden rounded-3xl p-6 flex flex-col justify-between min-h-[270px]">
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-4">
-                      <span
-                        className={`inline-flex items-center gap-2 text-sm font-bold tracking-wide ${
-                          currentPrompt.type === "truth"
-                            ? "text-[#2F7D5D]"
-                            : "text-[#C4581F]"
-                        }`}
-                      >
-                        <GameArt
-                          art={
-                            currentPrompt.type === "truth"
-                              ? ART.truthOrDare.truth
-                              : ART.truthOrDare.dare
-                          }
-                          className="h-12 w-auto -my-2"
-                          eager
-                        />
-                        {currentPrompt.type === "truth" ? "THẬT" : "THÁCH"}
-                      </span>
-
-                      <span className="text-[11px] tabular-nums text-[#8A7682]">
-                        {currentBucketStats
-                          ? `${currentPrompt.type === "truth" ? "Thật" : "Thách"} ${currentBucketStats.used}/${currentBucketStats.total}`
-                          : MODE_LABELS[mode]}
-                      </span>
-                    </div>
-
-                    {reshuffleBanner ? (
-                      <div className="mb-3 rounded-xl border border-[#3E8F6E]/30 bg-[#4BAA84]/12 px-3 py-1.5 text-[11px] text-[#2F7D5D]">
-                        Đã chơi hết vòng thẻ — hệ thống vừa xào lại bộ mới!
-                      </div>
-                    ) : null}
-
-                    <p className="text-lg font-semibold text-[#34283E] leading-relaxed">
-                      {currentPrompt.text}
-                    </p>
-                  </div>
-
-                  <div className="mt-6 flex items-center justify-between gap-2 pt-4 border-t border-[#4A2A1E]/20">
-                    <button
-                      type="button"
-                      onClick={() => setShowLite(true)}
-                      className="fp-pressable inline-flex items-center gap-1.5 rounded-xl border border-[#4A2A1E]/24 bg-[#FFF1DC] px-3 py-2 text-xs font-medium text-[#5B4A55] cursor-pointer"
-                    >
-                      <Shield className="w-3.5 h-3.5 text-[#2F7D5D]" />
-                      Lật xem phạt uống
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => drawPrompt(currentPrompt.type)}
-                      className="fp-pressable inline-flex items-center gap-1.5 rounded-xl bg-[#FFF1DC] px-3 py-2 text-xs font-semibold text-[#34283E] cursor-pointer"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5 text-[#8A7682]" />
-                      Đổi thẻ khác
-                    </button>
-                  </div>
-                </div>
-
-                {/* BACK FACE: Lite / Drinking Alternative (3D Flip!) */}
-                <div className="absolute inset-0 fp-backface-hidden fp-rotate-y-180 rounded-3xl border-[2.5px] border-[#4A2A1E] bg-gradient-to-b from-[#E9F8F0] to-[#D3F0E2] shadow-[0_4px_0_#4A2A1E] p-6 flex flex-col justify-between shadow-2xl">
-                  <div>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#4BAA84]/20 border border-[#3E8F6E]/35 px-3 py-1 text-xs font-semibold text-[#2F7D5D] mb-4">
-                      <Shield className="w-3.5 h-3.5" />
-                      PHẠT UỐNG / PHƯƠNG ÁN NHẸ
-                    </span>
-                    <p className="text-lg font-semibold text-[#34283E] leading-relaxed">
-                      {currentPrompt.liteAlternative}
-                    </p>
-                  </div>
-
-                  <div className="mt-6 flex items-center justify-between gap-2 pt-4 border-t border-[#4A2A1E]/20">
-                    <button
-                      type="button"
-                      onClick={() => setShowLite(false)}
-                      className="fp-pressable inline-flex items-center gap-1.5 rounded-xl border border-[#E9772F]/35 bg-[#F98B3E]/14 px-3 py-2 text-xs font-semibold text-[#C4581F] cursor-pointer"
-                    >
-                      Lật lại thẻ gốc
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => drawPrompt(currentPrompt.type)}
-                      className="fp-pressable inline-flex items-center gap-1.5 rounded-xl bg-[#FFF1DC] px-3 py-2 text-xs font-semibold text-[#34283E] cursor-pointer"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5 text-[#8A7682]" />
-                      Đổi thẻ khác
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="fp-card fp-card-enter rounded-3xl p-6 text-center">
-            <GameArt
-              art={ART.truthOrDare.hero}
-              className="mx-auto h-24 w-auto mb-3"
-              eager
-            />
-            <p className="text-sm text-[#5B4A55] leading-relaxed">
-              <strong className="text-[#C4581F]">{activePlayer}</strong> hãy chọn{" "}
-              <strong className="text-[#34283E]">Thật</strong>,{" "}
-              <strong className="text-[#34283E]">Thách</strong> hoặc{" "}
-              <strong className="text-[#34283E]">Ngẫu nhiên</strong> bên dưới!
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* Bottom Action Bar: switches cleanly to a BIG Turn Handoff button once a card is shown */}
-      {currentPrompt ? (
-        <div className="pt-1 space-y-2">
-          <button
-            type="button"
-            onClick={advanceToNextPlayer}
-            className="fp-pressable w-full rounded-2xl fp-btn-primary bg-[#F98B3E] py-4 px-5 text-sm font-bold text-[#34283E] inline-flex items-center justify-center gap-2 shadow-[0_12px_30px_-12px_rgba(224,122,66,0.55)] cursor-pointer"
-          >
-            <span>Xong · Chuyển lượt cho {nextPlayer}</span>
-            <ArrowRight className="w-4 h-4" strokeWidth={2.4} />
-          </button>
-        </div>
+      {stage.kind === "turn" ? (
+        <TurnScreen
+          players={players}
+          active={active}
+          turn={turn}
+          onFace={setActive}
+          onSpun={startTurn}
+          onDraw={draw}
+        />
       ) : (
-        <div className="grid grid-cols-3 gap-2.5 pt-1">
-          <button
-            type="button"
-            onClick={() => drawPrompt("truth")}
-            className="fp-pressable rounded-2xl border border-[#3E8F6E]/40 bg-[#4BAA84]/18 py-2.5 text-sm font-semibold text-[#2F7D5D] cursor-pointer flex flex-col items-center gap-1"
-          >
-            <GameArt art={ART.truthOrDare.truth} className="h-11 w-auto" eager />
-            Thật
-          </button>
-          <button
-            type="button"
-            onClick={() => drawPrompt("dare")}
-            className="fp-pressable rounded-2xl fp-btn-primary bg-[#F98B3E] py-2.5 text-sm font-semibold text-[#34283E] cursor-pointer flex flex-col items-center gap-1"
-          >
-            <GameArt art={ART.truthOrDare.dare} className="h-11 w-auto" eager />
-            Thách
-          </button>
-          <button
-            type="button"
-            onClick={() => drawPrompt("random")}
-            className="fp-pressable rounded-2xl border border-[#4A2A1E]/28 bg-[#FFF1DC] py-2.5 text-sm font-semibold text-[#34283E] cursor-pointer flex flex-col items-center justify-end gap-1"
-          >
-            <span className="relative h-11 w-12" aria-hidden="true">
-              <GameArt art={ART.truthOrDare.truth} className="absolute left-0 top-0.5 h-10 w-auto -rotate-12" eager />
-              <GameArt art={ART.truthOrDare.dare} className="absolute right-0 top-0 h-10 w-auto rotate-12" eager />
-            </span>
-            Ngẫu nhiên
-          </button>
-        </div>
+        <CardScreen
+          key={stage.prompt.id}
+          avatar={
+            <PlayerCircle
+              players={players}
+              index={active}
+              className="h-16 w-16 border-[3px] border-white text-[28px] shadow-[0_8px_20px_-6px_rgba(74,24,38,0.25)]"
+            />
+          }
+          prompt={stage.prompt}
+          position={`${seenByBucket[bucketOf(mode, stage.prompt.type)]?.length ?? 1} / ${
+            poolOf(stage.prompt.type).length
+          }`}
+          reshuffled={stage.reshuffled}
+          flipped={stage.flipped}
+          onFlip={() => setStage({ ...stage, flipped: !stage.flipped })}
+          onRedraw={() => draw(stage.prompt.type)}
+          doneLabel={`Xong, đưa máy cho ${nameOf(players, next)}`}
+          onDone={() => startTurn(next)}
+        />
       )}
 
-      {/* Custom Prompt Modal */}
-      {showCustomModal ? (
-        <div className="fixed inset-0 z-50 bg-[#34283E]/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
-          <div className="fp-card w-full max-w-md rounded-3xl p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-[#34283E]">
-                Tự thêm thẻ cho buổi tối nay
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowCustomModal(false)}
-                className="p-1.5 rounded-lg bg-[#FFF1DC] text-[#5B4A55] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="flex gap-2 mb-3">
-              <button
-                type="button"
-                onClick={() => setCustomType("truth")}
-                className={`flex-1 rounded-xl py-2 text-xs font-semibold cursor-pointer ${
-                  customType === "truth"
-                    ? "bg-[#4BAA84] text-[#34283E]"
-                    : "bg-[#FFF1DC] text-[#8A7682]"
-                }`}
-              >
-                Thẻ Thật
-              </button>
-              <button
-                type="button"
-                onClick={() => setCustomType("dare")}
-                className={`flex-1 rounded-xl py-2 text-xs font-semibold cursor-pointer ${
-                  customType === "dare"
-                    ? "fp-btn-primary bg-[#F98B3E] text-[#34283E]"
-                    : "bg-[#FFF1DC] text-[#8A7682]"
-                }`}
-              >
-                Thẻ Thách
-              </button>
-            </div>
-
-            <textarea
-              value={customText}
-              onChange={(e) => setCustomText(e.target.value)}
-              rows={3}
-              maxLength={180}
-              placeholder="Nhập câu hỏi hoặc thử thách táo bạo của riêng hai bạn..."
-              className="w-full rounded-2xl border border-[#4A2A1E]/24 bg-[#FFFDF7] p-3 text-sm text-[#34283E] placeholder:text-[#8A7682] focus:outline-none focus:border-[#E9772F]"
-            />
-
-            <p className="mt-2 text-[11px] text-[#8A7682]">
-              Chỉ tồn tại trên màn hình hiện tại và tự xóa khi thoát.
-            </p>
-
-            <button
-              type="button"
-              onClick={handleAddCustomPrompt}
-              disabled={!customText.trim()}
-              className="fp-pressable mt-4 w-full rounded-2xl fp-btn-primary bg-[#F98B3E] disabled:opacity-40 py-3 text-sm font-semibold text-[#34283E] cursor-pointer"
-            >
-              Thêm &amp; rút ngay
-            </button>
-          </div>
-        </div>
+      {addingCard ? (
+        <BottomSheet
+          title="Tự thêm thẻ"
+          note="Chỉ giữ trên máy này trong lúc chơi, thoát ra là tự xóa."
+          onClose={() => setAddingCard(false)}
+        >
+          <CustomCardForm onSubmit={addCustomCard} />
+        </BottomSheet>
       ) : null}
     </div>
+  );
+}
+
+function TopPill({
+  icon,
+  children,
+  ...rest
+}: {
+  icon: ReactNode;
+  children: ReactNode;
+  onClick: () => void;
+  "aria-label"?: string;
+}) {
+  return (
+    <button
+      type="button"
+      className="fp-pressable inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-hairline bg-paper px-4 text-[13px] font-bold text-ink shadow-row [&>svg]:h-4 [&>svg]:w-4 [&>svg]:text-accent"
+      {...rest}
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+export function QuietButton({
+  icon,
+  children,
+  ...rest
+}: {
+  icon: ReactNode;
+  children: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className="fp-pressable inline-flex min-h-11 cursor-pointer items-center gap-1.5 px-2 text-[13px] font-bold text-muted disabled:cursor-default disabled:opacity-40 [&>svg]:h-4 [&>svg]:w-4"
+      {...rest}
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+function Setup({
+  players,
+  mode,
+  onRename,
+  onAdd,
+  onRemove,
+  onMode,
+  onStart,
+  onPair,
+}: {
+  players: string[];
+  mode: TodMode;
+  onRename: (idx: number, name: string) => void;
+  onAdd: () => void;
+  onRemove: (idx: number) => void;
+  onMode: (mode: TodMode) => void;
+  onStart: () => void;
+  onPair: () => void;
+}) {
+  const [justAdded, setJustAdded] = useState<number | null>(null);
+
+  return (
+    <div className="mx-auto flex fp-screen w-full max-w-md flex-col px-4 pb-safe pt-3">
+      <div className="fp-slide-in flex-1">
+        <div className="flex items-end justify-between gap-3 px-1">
+          <h2 className="pb-3 text-[28px] leading-tight text-ink">Tối nay có ai?</h2>
+          <GameArt art={ART.truthOrDare.hero} className="h-20 w-auto shrink-0" eager />
+        </div>
+
+        <ul className="fp-card divide-y divide-hairline rounded-[22px] px-4">
+          {players.map((name, i) => (
+            <li key={i} className="flex min-h-16 items-center gap-3.5">
+              <PlayerCircle players={players} index={i} className="h-10 w-10 text-lg" />
+              <input
+                type="text"
+                value={name}
+                autoFocus={i === justAdded}
+                onChange={(e) => onRename(i, e.target.value)}
+                maxLength={18}
+                placeholder={`Người ${i + 1}`}
+                aria-label={`Tên người chơi ${i + 1}`}
+                autoComplete="off"
+                enterKeyHint="done"
+                className="min-h-11 min-w-0 flex-1 bg-transparent font-serif text-[19px] font-bold text-ink placeholder:text-muted/70 focus:outline-none"
+              />
+              {players.length > MIN_PLAYERS ? (
+                <button
+                  type="button"
+                  aria-label={`Xóa ${nameOf(players, i)}`}
+                  onClick={() => onRemove(i)}
+                  className="fp-pressable -mr-2.5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted"
+                >
+                  <X className="h-4.5 w-4.5" strokeWidth={2.2} />
+                </button>
+              ) : null}
+            </li>
+          ))}
+          {players.length < MAX_PLAYERS ? (
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  setJustAdded(players.length);
+                  onAdd();
+                }}
+                className="fp-pressable flex min-h-14 w-full cursor-pointer items-center gap-3.5 text-left text-sm font-bold text-accent"
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-soft">
+                  <UserPlus className="h-4.5 w-4.5" strokeWidth={2.2} />
+                </span>
+                Thêm người chơi
+              </button>
+            </li>
+          ) : null}
+        </ul>
+        {players.length === 2 ? <PairButton onClick={onPair} className="mt-3" /> : null}
+
+        <h2 className="mb-3 mt-7 px-1 text-[22px] leading-tight text-ink">Chơi mức nào?</h2>
+        <div role="radiogroup" aria-label="Mức chơi" className="space-y-2.5">
+          {MODES.map(({ id, ...look }) => (
+            <VibeRow key={id} {...look} picked={mode === id} onPick={() => onMode(id)} />
+          ))}
+        </div>
+      </div>
+
+      <div className="pt-6">
+        <BigButton onClick={onStart}>Vào chơi</BigButton>
+      </div>
+    </div>
+  );
+}
+
+function TurnScreen({
+  players,
+  active,
+  turn,
+  onFace,
+  onSpun,
+  onDraw,
+}: {
+  players: string[];
+  active: number;
+  turn: number;
+  /** Puts a player on the big circle without starting a new turn. */
+  onFace: (player: number) => void;
+  onSpun: (player: number) => void;
+  onDraw: (type: TodType) => void;
+}) {
+  const [tick, setTick] = useState<number | null>(null);
+  const spinning = tick !== null;
+
+  useEffect(() => {
+    if (tick === null) return;
+    const timer = setTimeout(() => {
+      if (tick < SPIN_TICKS) {
+        onFace((active + 1) % players.length);
+        setTick(tick + 1);
+      } else {
+        setTick(null);
+        onSpun(Math.floor(Math.random() * players.length));
+      }
+    }, 60 + tick * 9);
+    return () => clearTimeout(timer);
+  }, [tick]);
+
+  const spin = () => {
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setTick(still ? SPIN_TICKS : 0);
+  };
+
+  return (
+    <div className="fp-fade flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col items-center justify-center py-5 text-center">
+        <div key={turn} className="fp-stamp relative">
+          <span className="fp-halo absolute inset-0 rounded-full bg-accent-line" />
+          <PlayerCircle
+            players={players}
+            index={active}
+            className="relative h-[148px] w-[148px] border-[5px] border-white text-[68px] shadow-[0_8px_20px_-6px_rgba(74,24,38,0.3)] [@media(max-height:640px)]:h-[104px] [@media(max-height:640px)]:w-[104px] [@media(max-height:640px)]:text-[48px]"
+          />
+        </div>
+        <Eyebrow lines className="mt-7 [@media(max-height:640px)]:mt-5">
+          {spinning ? "Đang quay" : `Lượt ${turn}`}
+        </Eyebrow>
+        <h2 className="mt-2.5 max-w-full break-words text-[32px] leading-tight text-ink">
+          Đến lượt <span className="text-accent">{nameOf(players, active)}</span>
+        </h2>
+
+        <div role="group" aria-label="Chọn người chơi" className="mt-3 flex flex-wrap justify-center">
+          {players.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={`Chuyển lượt cho ${nameOf(players, i)}`}
+              aria-pressed={i === active}
+              disabled={spinning}
+              onClick={() => onFace(i)}
+              className="fp-pressable flex h-11 w-11 cursor-pointer items-center justify-center rounded-full disabled:cursor-default"
+            >
+              <PlayerCircle
+                players={players}
+                index={i}
+                className={`h-8 w-8 text-sm transition-shadow ${
+                  i === active ? "ring-2 ring-accent ring-offset-2 ring-offset-page" : ""
+                }`}
+              />
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <ChoiceButton
+          type="truth"
+          disabled={spinning}
+          onClick={() => onDraw("truth")}
+          className="border-black/20 bg-match text-white"
+        />
+        <ChoiceButton
+          type="dare"
+          disabled={spinning}
+          onClick={() => onDraw("dare")}
+          className="border-accent-line bg-paper text-accent"
+        />
+      </div>
+      <div className="mt-1.5 flex justify-center gap-4">
+        <QuietButton
+          icon={<Dices />}
+          disabled={spinning}
+          onClick={() => onDraw(Math.random() < 0.5 ? "truth" : "dare")}
+        >
+          Rút ngẫu nhiên
+        </QuietButton>
+        <QuietButton icon={<Users />} disabled={spinning} onClick={spin}>
+          Quay tên
+        </QuietButton>
+      </div>
+    </div>
+  );
+}
+
+export function ChoiceButton({
+  type,
+  className,
+  ...rest
+}: {
+  type: TodType;
+  className: string;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  const { label, icon } = TYPE_LOOK[type];
+  return (
+    <button
+      type="button"
+      className={`fp-pressable flex min-h-[116px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[22px] border-b-[6px] text-[17px] font-bold shadow-card disabled:cursor-default disabled:opacity-60 [&>svg]:h-9 [&>svg]:w-9 [@media(max-height:640px)]:min-h-[96px] ${className}`}
+      {...rest}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
+export function CardScreen({
+  avatar,
+  prompt,
+  position,
+  reshuffled,
+  flipped,
+  onFlip,
+  onRedraw,
+  doneLabel,
+  onDone,
+}: {
+  /** Whose turn it is, on top of the card. */
+  avatar: ReactNode;
+  prompt: TodPrompt;
+  position: string;
+  reshuffled: boolean;
+  flipped: boolean;
+  /** Left out on the other person's phone: only the person playing may soften or swap a card. */
+  onFlip?: () => void;
+  onRedraw?: () => void;
+  doneLabel: string;
+  onDone: () => void;
+}) {
+  const { label, icon } = TYPE_LOOK[prompt.type];
+  return (
+    <div className="flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col justify-center pb-5 pt-4">
+        <div className="relative pt-8">
+          <CardStack>
+            <div className="fp-perspective fp-card-deal">
+              <div className={`fp-preserve-3d grid ${flipped ? "fp-rotate-y-180" : ""}`}>
+                <CardFace
+                  hidden={flipped}
+                  icon={icon}
+                  eyebrow={`${label}, lá ${position}`}
+                  className="fp-card fp-blush"
+                >
+                  {reshuffled ? (
+                    <p className="mb-4 rounded-full border border-match-line bg-match-soft px-4 py-2 font-sans text-[13px] font-bold leading-snug text-match">
+                      Hết vòng thẻ rồi, vừa xào lại bộ mới
+                    </p>
+                  ) : null}
+                  {prompt.text}
+                </CardFace>
+                <CardFace
+                  hidden={!flipped}
+                  icon={<Shield />}
+                  eyebrow="Bản nhẹ hoặc phạt uống"
+                  className="fp-rotate-y-180 border border-match-line bg-match-soft shadow-card"
+                >
+                  {prompt.liteAlternative}
+                </CardFace>
+              </div>
+            </div>
+          </CardStack>
+          <div className="absolute left-1/2 top-0 -translate-x-1/2">{avatar}</div>
+        </div>
+
+        <div className="mt-6 flex justify-center gap-4">
+          {onFlip ? (
+            <QuietButton icon={flipped ? <Undo2 /> : <Shield />} onClick={onFlip}>
+              {flipped ? "Lật lại thẻ gốc" : "Lật bản nhẹ"}
+            </QuietButton>
+          ) : null}
+          {onRedraw ? (
+            <QuietButton icon={<RefreshCw />} onClick={onRedraw}>
+              Đổi thẻ khác
+            </QuietButton>
+          ) : null}
+        </div>
+      </div>
+
+      <BigButton onClick={onDone}>
+        <span className="min-w-0 break-words">{doneLabel}</span>
+        <ArrowRight className="h-4.5 w-4.5 shrink-0" strokeWidth={2.4} />
+      </BigButton>
+    </div>
+  );
+}
+
+function CardFace({
+  hidden,
+  icon,
+  eyebrow,
+  children,
+  className,
+}: {
+  hidden: boolean;
+  icon: ReactNode;
+  eyebrow: string;
+  children: ReactNode;
+  className: string;
+}) {
+  return (
+    <div
+      aria-hidden={hidden}
+      className={`fp-backface-hidden relative col-start-1 row-start-1 flex min-h-[290px] flex-col overflow-hidden rounded-[26px] px-6 pb-8 pt-12 text-center [@media(max-height:640px)]:min-h-[230px] ${className}`}
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-6 -right-5 text-accent/6 [&>svg]:h-36 [&>svg]:w-36"
+      >
+        {icon}
+      </span>
+      <Eyebrow className="relative">{eyebrow}</Eyebrow>
+      <div className="relative flex flex-1 flex-col items-center justify-center text-balance pt-3 font-serif text-[22px] font-bold leading-[1.4] text-ink">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function CustomCardForm({ onSubmit }: { onSubmit: (type: TodType, text: string) => void }) {
+  const [type, setType] = useState<TodType>("dare");
+  const [text, setText] = useState("");
+  const trimmed = text.trim();
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (trimmed) onSubmit(type, trimmed);
+      }}
+    >
+      <Segmented
+        label="Loại thẻ"
+        value={type}
+        onChange={setType}
+        options={[
+          { value: "truth", label: "Thẻ Thật" },
+          { value: "dare", label: "Thẻ Thách" },
+        ]}
+      />
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        rows={3}
+        maxLength={180}
+        aria-label="Nội dung thẻ"
+        placeholder={
+          type === "truth" ? "Câu bạn luôn muốn hỏi" : "Thử thách của riêng tối nay"
+        }
+        className="mt-3 block w-full resize-none rounded-[20px] border border-hairline bg-paper p-4 text-base leading-relaxed text-ink shadow-row placeholder:text-muted/70 focus:border-accent focus:outline-none"
+      />
+      <BigButton type="submit" disabled={!trimmed} className="mb-2 mt-4">
+        Thêm và rút ngay
+      </BigButton>
+    </form>
   );
 }

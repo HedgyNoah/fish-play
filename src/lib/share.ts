@@ -1,13 +1,8 @@
 export type ShareOutcome = "shared" | "copied" | "cancelled" | "failed";
 
-export async function shareFishPlayLink(
-  title = "Fish Play — Trò chơi tại phòng | Fish Homestay",
-  text = "Vào chơi Deep Talk, Thật hay Thách & mini-game tối nay cùng tớ nè!"
-): Promise<ShareOutcome> {
-  if (typeof window === "undefined") return "failed";
-  const url = window.location.href;
-
-  if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+/** Opens the phone's share sheet, or copies the link where there is none. */
+export async function shareLink(url: string, title: string, text: string): Promise<ShareOutcome> {
+  if (typeof navigator.share === "function") {
     try {
       await navigator.share({ title, text, url });
       return "shared";
@@ -19,11 +14,7 @@ export async function shareFishPlayLink(
     }
   }
 
-  if (
-    typeof navigator !== "undefined" &&
-    navigator.clipboard &&
-    typeof navigator.clipboard.writeText === "function"
-  ) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
     try {
       await navigator.clipboard.writeText(url);
       return "copied";

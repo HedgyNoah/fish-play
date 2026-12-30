@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
 import { RotateCcw, Undo2 } from "lucide-react";
+import { useMemo, useState } from "react";
 import {
   checkCaroWinner,
   createCaroBoard,
@@ -11,14 +11,18 @@ import {
 import { ART } from "../lib/playAssets.ts";
 import { playMatchChime, playTone } from "../lib/sound.ts";
 import { GameArt } from "./GameArt.tsx";
+import { BigButton, SeatAvatar, Segmented } from "./ui.tsx";
 
-// Playable 11×11 area inside the pack board image (1014×1024 px, frame excluded).
-const BOARD_INSET = {
-  left: `${(47 / 1014) * 100}%`,
-  top: `${(47 / 1024) * 100}%`,
-  width: `${(920 / 1014) * 100}%`,
-  height: `${(920 / 1024) * 100}%`,
-};
+const SIZE_OPTIONS: { value: 11 | 13; label: string }[] = [
+  { value: 11, label: "11 × 11" },
+  { value: 13, label: "13 × 13" },
+];
+
+// X is drawn red and O blue, the same as the two Fish headbands.
+const PLAYERS = {
+  X: { seat: 0, art: ART.caro.x, text: "text-accent" },
+  O: { seat: 1, art: ART.caro.o, text: "text-team-blue" },
+} as const;
 
 /** Position of the pack "line" stroke across the five winning cells, in grid %. */
 function winLineStyle(line: [number, number][], size: number) {
@@ -44,6 +48,26 @@ interface CaroMoveRecord {
   r: number;
   c: number;
   mark: CaroMark;
+}
+
+function PlayerBadge({ mark, wins, active }: { mark: CaroMark; wins: number; active: boolean }) {
+  const { seat, art } = PLAYERS[mark];
+  return (
+    <div
+      className={`flex shrink-0 items-center gap-2 transition-opacity duration-300 ${
+        mark === "O" ? "flex-row-reverse" : ""
+      } ${active ? "" : "opacity-45"}`}
+    >
+      <span className="relative">
+        <SeatAvatar seat={seat} size={50} />
+        <GameArt art={art} className="absolute -bottom-1 -right-1 h-5 w-5" eager />
+      </span>
+      <span className="min-w-3 text-center text-[15px] font-bold tabular-nums text-muted">
+        <span className="sr-only">Số ván {mark} thắng: </span>
+        {wins}
+      </span>
+    </div>
+  );
 }
 
 export function CaroGame() {
@@ -111,105 +135,34 @@ export function CaroGame() {
     setTurn(prev.mark);
   };
 
-  return (
-    <div className="mx-auto w-full max-w-md px-3 pt-3 pb-safe flex flex-col min-h-[calc(100dvh-60px)]">
-      {/* Score & Board Size Bar */}
-      <div className="flex items-center justify-between gap-2 px-1 mb-3">
-        <div className="flex items-center gap-2 min-w-0">
-          {/* Pack score bar: X field, colon, O field */}
-          <div
-            role="img"
-            aria-label={`Tỉ số X ${scores.X} – O ${scores.O}`}
-            className="relative w-[150px] shrink-0 aspect-[480/101]"
-          >
-            <GameArt art={ART.caro.scoreBar} className="absolute inset-0 w-full h-full" eager />
-            <span className="absolute left-[15%] w-[31%] top-0 bottom-0 flex items-center justify-center text-sm font-bold tabular-nums text-[#3B2A22]">
-              {scores.X}
-            </span>
-            <span className="absolute left-[56%] w-[27%] top-0 bottom-0 flex items-center justify-center text-sm font-bold tabular-nums text-[#3B2A22]">
-              {scores.O}
-            </span>
-          </div>
-          {!winResult && !isDraw ? (
-            <span className="inline-flex items-center gap-1 rounded-xl border border-[#4A2A1E]/24 bg-[#FFF1DC] px-2 py-1 text-[11px] font-semibold text-[#34283E] whitespace-nowrap">
-              <GameArt
-                art={turn === "X" ? ART.caro.x : ART.caro.o}
-                alt={turn}
-                className="w-4 h-4"
-                eager
-              />
-              đi
-            </span>
-          ) : null}
-        </div>
+  const finished = Boolean(winResult) || isDraw;
+  const shown = winResult?.winner ?? turn;
 
-        <div className="inline-flex rounded-xl border border-[#4A2A1E]/24 bg-[#FFF1DC] p-1">
-          {([11, 13] as const).map((sz) => (
-            <button
-              key={sz}
-              type="button"
-              onClick={() => resetBoard(sz)}
-              className={`fp-pressable rounded-lg px-2 py-1 text-[11px] font-semibold cursor-pointer ${
-                boardSize === sz
-                  ? "bg-[#34283E] text-[#FFFAF0]"
-                  : "text-[#8A7682]"
-              }`}
-            >
-              {sz}×{sz}
-            </button>
-          ))}
-        </div>
+  return (
+    <div className="mx-auto flex fp-screen w-full max-w-md flex-col px-3 pb-safe pt-1">
+      <div className="flex items-center justify-between gap-2 px-1">
+        <PlayerBadge mark="X" wins={scores.X} active={!isDraw && shown === "X"} />
+        <h2 aria-live="polite" className="whitespace-nowrap text-center text-[clamp(20px,6.4vw,25px)] leading-tight text-ink">
+          {isDraw ? (
+            "Hòa cờ rồi!"
+          ) : winResult ? (
+            <>
+              <span className={PLAYERS[shown].text}>{shown}</span> thắng rồi!
+            </>
+          ) : (
+            <>
+              Lượt của <span className={PLAYERS[shown].text}>{shown}</span>
+            </>
+          )}
+        </h2>
+        <PlayerBadge mark="O" wins={scores.O} active={!isDraw && shown === "O"} />
       </div>
 
-      {/* Status Banner */}
-      {winResult ? (
-        <div className="fp-card fp-card-glow fp-card-enter rounded-2xl px-4 py-3 mb-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-bold text-[#34283E]">
-            <GameArt art={ART.caro.trophy} className="h-9 w-auto -my-1" eager />
-            <span>Người chơi {winResult.winner} thắng 5 ô!</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => resetBoard(boardSize)}
-            className="fp-pressable rounded-xl fp-btn-primary bg-[#F98B3E] px-3 py-1.5 text-xs font-bold text-[#34283E] cursor-pointer"
-          >
-            Ván mới
-          </button>
-        </div>
-      ) : isDraw ? (
-        <div className="fp-card rounded-2xl px-4 py-3 mb-3 flex items-center justify-between">
-          <span className="text-sm font-semibold text-[#34283E]">
-            Hòa cờ rồi!
-          </span>
-          <button
-            type="button"
-            onClick={() => resetBoard(boardSize)}
-            className="fp-pressable rounded-xl fp-btn-primary bg-[#F98B3E] px-3 py-1.5 text-xs font-bold text-[#34283E] cursor-pointer"
-          >
-            Chơi lại
-          </button>
-        </div>
-      ) : null}
-
-      {/* Caro Grid — pack 11×11 board art; 13×13 has no board art so keeps the drawn grid */}
-      <div className="flex-1 flex items-center justify-center">
-        <div
-          className={`relative w-full max-w-[400px] select-none ${
-            boardSize === 11
-              ? "aspect-[1014/1024]"
-              : "aspect-square rounded-2xl border-[2.5px] border-[#4A2A1E] bg-[#C48961] p-1.5 shadow-[0_4px_0_#4A2A1E]"
-          }`}
-        >
-          {boardSize === 11 ? (
-            <GameArt art={ART.caro.board} className="absolute inset-0 w-full h-full" eager />
-          ) : null}
+      <div className="flex flex-1 items-start justify-center pb-4 pt-4">
+        <div className="w-full max-w-[400px] select-none rounded-[22px] border border-hairline bg-paper p-1.5 shadow-card">
           <div
-            className={`grid ${boardSize === 11 ? "absolute" : "relative w-full h-full gap-[1.5px]"}`}
-            style={{
-              ...(boardSize === 11 ? BOARD_INSET : {}),
-              gridTemplateColumns: `repeat(${boardSize}, minmax(0, 1fr))`,
-              gridTemplateRows: `repeat(${boardSize}, minmax(0, 1fr))`,
-            }}
+            className="relative grid gap-px overflow-hidden rounded-[16px] bg-accent-line/60"
+            style={{ gridTemplateColumns: `repeat(${boardSize}, minmax(0, 1fr))` }}
           >
             {board.map((row, r) =>
               row.map((cell, c) => {
@@ -221,24 +174,14 @@ export function CaroGame() {
                     type="button"
                     onClick={() => handleCellTap(r, c)}
                     aria-label={`Ô ${r + 1}-${c + 1}${cell ? `: ${cell}` : ""}`}
-                    className={`relative flex items-center justify-center transition-colors cursor-pointer ${
-                      boardSize === 11 ? "" : "aspect-square rounded-[4px]"
-                    } ${
-                      isWinCell
-                        ? "bg-[#F98B3E]/25"
-                        : isLast
-                          ? boardSize === 11
-                            ? "bg-[#F98B3E]/12"
-                            : "bg-[#FFE3BF] ring-1 ring-[#4A2A1E]/60"
-                          : boardSize === 11
-                            ? "hover:bg-[#F98B3E]/8"
-                            : "bg-[#FFF6E6] hover:bg-[#FFEBD0]"
+                    className={`relative flex aspect-square cursor-pointer items-center justify-center transition-colors ${
+                      isWinCell ? "bg-[#FADCE1]" : isLast ? "bg-[#F6E8D5]" : "bg-paper hover:bg-accent-soft"
                     }`}
                   >
                     {cell ? (
                       <GameArt
-                        art={cell === "X" ? ART.caro.x : ART.caro.o}
-                        className="fp-piece-pop relative z-10 w-[78%] h-[78%]"
+                        art={PLAYERS[cell].art}
+                        className="fp-piece-pop relative z-10 h-[78%] w-[78%]"
                         eager
                       />
                     ) : null}
@@ -258,26 +201,48 @@ export function CaroGame() {
         </div>
       </div>
 
-      {/* Bottom Controls */}
-      <div className="mt-3 grid grid-cols-2 gap-2.5 px-1">
-        <button
-          type="button"
-          onClick={handleUndo}
-          disabled={history.length === 0 || Boolean(winResult) || isDraw}
-          className="fp-pressable rounded-2xl border border-[#4A2A1E]/24 bg-[#FFF1DC] disabled:opacity-40 py-3 text-xs font-semibold text-[#34283E] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-        >
-          <Undo2 className="w-3.5 h-3.5" />
-          Đi lại
-        </button>
-        <button
-          type="button"
-          onClick={() => resetBoard(boardSize)}
-          className="fp-pressable rounded-2xl border border-[#4A2A1E]/24 bg-[#FFF1DC] py-3 text-xs font-semibold text-[#34283E] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5 text-[#C4581F]" />
-          Ván mới
-        </button>
+      {finished ? (
+        <section className="fp-rise fp-card fp-blush mb-3 rounded-[26px] p-5 [--delay:350ms]">
+          <div className="flex items-center gap-4">
+            {winResult ? (
+              <span className="relative shrink-0">
+                <SeatAvatar seat={PLAYERS[winResult.winner].seat} size={72} />
+                <GameArt art={ART.caro.trophy} className="absolute -bottom-1 -right-3 h-9 w-auto" eager />
+              </span>
+            ) : (
+              <GameArt art={ART.lobby.caro} className="h-16 w-auto shrink-0" eager />
+            )}
+            <div className="min-w-0">
+              <h3 className="text-[22px] leading-tight text-ink">
+                {winResult ? `Chúc mừng ${winResult.winner}!` : "Bất phân thắng bại"}
+              </h3>
+              <p className="mt-1 text-[14px] leading-snug text-muted">
+                {winResult ? "Năm ô liền nhau, quá gọn." : "Bàn kín rồi mà chưa ai nối được năm ô."}
+              </p>
+            </div>
+          </div>
+          <BigButton className="mt-4" onClick={() => resetBoard(boardSize)}>
+            Chơi ván mới
+          </BigButton>
+        </section>
+      ) : null}
+
+      <div className="flex justify-center">
+        <Segmented label="Cỡ bàn cờ" value={boardSize} onChange={resetBoard} options={SIZE_OPTIONS} />
       </div>
+
+      {finished ? null : (
+        <div className="mt-3 grid grid-cols-2 gap-2.5">
+          <BigButton tone="secondary" onClick={handleUndo} disabled={history.length === 0}>
+            <Undo2 className="h-4 w-4" strokeWidth={2.4} />
+            Đi lại
+          </BigButton>
+          <BigButton tone="secondary" onClick={() => resetBoard(boardSize)}>
+            <RotateCcw className="h-4 w-4" strokeWidth={2.4} />
+            Ván mới
+          </BigButton>
+        </div>
+      )}
     </div>
   );
 }

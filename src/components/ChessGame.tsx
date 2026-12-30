@@ -1,5 +1,6 @@
+import { RotateCcw, Undo2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { RefreshCw, RotateCcw, Undo2 } from "lucide-react";
+import { createPortal } from "react-dom";
 import {
   applyChessMove,
   createInitialChessState,
@@ -9,12 +10,14 @@ import {
   type ChessMove,
   type ChessPiece,
   type ChessState,
+  type PieceColor,
   type PieceType,
   type SquareCoord,
 } from "../lib/chessEngine.ts";
 import { ART, chessPieceArt } from "../lib/playAssets.ts";
 import { playMatchChime, playTone } from "../lib/sound.ts";
 import { GameArt } from "./GameArt.tsx";
+import { BigButton, SeatAvatar, Segmented } from "./ui.tsx";
 
 const PIECE_NAMES: Record<PieceType, string> = {
   k: "Vua",
@@ -25,15 +28,16 @@ const PIECE_NAMES: Record<PieceType, string> = {
   p: "Tốt",
 };
 
-// Playable 8×8 area inside the pack board image (1017×1024 px, frame excluded).
-const BOARD_INSET = {
-  left: `${(44 / 1017) * 100}%`,
-  top: `${(44 / 1024) * 100}%`,
-  width: `${(929 / 1017) * 100}%`,
-  height: `${(929 / 1024) * 100}%`,
-};
+const PLAYERS = {
+  w: { seat: 0, name: "Trắng", text: "text-accent" },
+  b: { seat: 1, name: "Đen", text: "text-team-blue" },
+} as const;
 
-// Order matches the four slots of the pack "Phong cấp" strip: Hậu, Xe, Tượng, Mã.
+const FLIP_OPTIONS = [
+  { value: "on", label: "Bật" },
+  { value: "off", label: "Tắt" },
+] as const;
+
 const PROMOTION_OPTIONS: { type: Exclude<PieceType, "p" | "k">; label: string }[] = [
   { type: "q", label: "Hậu" },
   { type: "r", label: "Xe" },
@@ -49,6 +53,31 @@ function PieceImg({ piece, className }: { piece: ChessPiece; className?: string 
       className={className}
       eager
     />
+  );
+}
+
+function PlayerBadge({ color, active }: { color: PieceColor; active: boolean }) {
+  return (
+    <span
+      className={`relative shrink-0 transition-opacity duration-300 ${active ? "" : "opacity-45"}`}
+    >
+      <SeatAvatar seat={PLAYERS[color].seat} size={50} />
+      <GameArt
+        art={chessPieceArt(color, "k")}
+        className="absolute -bottom-1 -right-1.5 h-7 w-auto"
+        eager
+      />
+    </span>
+  );
+}
+
+function CapturedRow({ pieces, color }: { pieces: PieceType[]; color: PieceColor }) {
+  return (
+    <div className="flex h-6 items-center gap-0.5 overflow-hidden px-1">
+      {pieces.map((type, i) => (
+        <PieceImg key={`${type}-${i}`} piece={{ type, color }} className="h-5 w-auto" />
+      ))}
+    </div>
   );
 }
 
@@ -144,204 +173,185 @@ export function ChessGame() {
   const rows = isFlipped ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
   const cols = isFlipped ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
 
+  const mover = PLAYERS[state.turn];
+  const other = PLAYERS[state.turn === "w" ? "b" : "w"];
+  const finished = status === "checkmate" || status === "stalemate";
+  const activeColor =
+    status === "checkmate" ? (state.turn === "w" ? "b" : "w") : status === "stalemate" ? null : state.turn;
+
   return (
-    <div className="mx-auto w-full max-w-md px-3 pt-3 pb-safe flex flex-col min-h-[calc(100dvh-60px)]">
-      {/* Turn & Auto-flip Bar */}
-      <div className="flex items-center justify-between gap-2 px-1 mb-2.5">
-        <div className="flex items-center gap-2">
-          <span
-            className={`inline-block w-3 h-3 rounded-full border ${
-              state.turn === "w"
-                ? "bg-[#34283E] border-[#4A2A1E]"
-                : "bg-[#FFF1DC] border-[#E9772F]"
-            }`}
-          />
-          {status === "check" || status === "checkmate" || status === "stalemate" ? (
-            <GameArt
-              art={
-                status === "check"
-                  ? ART.chess.check
-                  : status === "checkmate"
-                    ? ART.chess.mate
-                    : ART.chess.draw
-              }
-              className="h-7 w-auto"
-              eager
-            />
+    <div className="mx-auto flex fp-screen w-full max-w-md flex-col px-3 pb-safe pt-1">
+      <div className="flex items-center justify-between gap-2 px-1">
+        <PlayerBadge color="w" active={activeColor === "w"} />
+        <div aria-live="polite" className="min-w-0 text-center">
+          <h2 className="whitespace-nowrap text-[clamp(20px,6.4vw,25px)] leading-tight text-ink">
+            {status === "checkmate" ? (
+              <>
+                <span className={other.text}>{other.name}</span> thắng!
+              </>
+            ) : status === "stalemate" ? (
+              "Hòa cờ rồi!"
+            ) : status === "check" ? (
+              <>
+                <span className={mover.text}>{mover.name}</span> bị chiếu!
+              </>
+            ) : (
+              <>
+                Lượt bên <span className={mover.text}>{mover.name}</span>
+              </>
+            )}
+          </h2>
+          {status === "check" ? (
+            <p className="fp-fade text-[13px] text-muted">Đến lượt {mover.name}, cứu Vua nhé.</p>
           ) : null}
-          <span className="text-xs font-semibold text-[#34283E]">
-            {status === "checkmate"
-              ? `Bên ${state.turn === "w" ? "Đen" : "Trắng"} thắng`
-              : status === "stalemate"
-                ? "Hết nước đi"
-                : status === "check"
-                  ? `Lượt bên ${state.turn === "w" ? "Trắng" : "Đen"}`
-                  : `Lượt bên ${state.turn === "w" ? "Trắng" : "Đen"}`}
-          </span>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setAutoFlip((v) => !v)}
-          className={`fp-pressable shrink-0 whitespace-nowrap inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-medium cursor-pointer ${
-            autoFlip
-              ? "border-[#E9772F]/60 bg-[#F98B3E]/16 text-[#C4581F]"
-              : "border-[#4A2A1E]/24 bg-[#FFF1DC] text-[#8A7682]"
-          }`}
-        >
-          <RefreshCw className="w-3 h-3" />
-          Xoay bàn
-        </button>
+        <PlayerBadge color="b" active={activeColor === "b"} />
       </div>
 
-      {/* Captured by Black */}
-      <div className="px-1 h-6 flex items-center gap-0.5 overflow-hidden">
-        {state.capturedByBlack.map((t, i) => (
-          <PieceImg key={`cb-${t}-${i}`} piece={{ type: t, color: "w" }} className="h-5 w-auto" />
-        ))}
-      </div>
+      <div className="flex-1 pb-3 pt-3">
+        <div className="mx-auto w-full max-w-[400px]">
+          <CapturedRow pieces={state.capturedByBlack} color="w" />
+          <div className="my-1 select-none rounded-[22px] border border-hairline bg-paper p-1.5 shadow-card">
+            <div className="grid grid-cols-8 overflow-hidden rounded-[16px]">
+              {rows.map((r) =>
+                cols.map((c) => {
+                  const piece = state.board[r][c];
+                  const isSelected = selected?.r === r && selected?.c === c;
+                  const isLegalTarget = legalTargets.has(`${r},${c}`);
+                  const isLastSquare =
+                    (state.lastMove?.from.r === r && state.lastMove?.from.c === c) ||
+                    (state.lastMove?.to.r === r && state.lastMove?.to.c === c);
+                  const isKingInCheck = checkedKing?.r === r && checkedKing?.c === c;
 
-      {/* Chessboard */}
-      <div className="flex-1 flex items-center justify-center my-1">
-        <div className="relative w-full aspect-[1017/1024] max-w-[400px] select-none">
-          <GameArt art={ART.chess.board} className="absolute inset-0 w-full h-full" eager />
-          <div className="absolute grid grid-cols-8 grid-rows-8" style={BOARD_INSET}>
-          {rows.map((r) =>
-            cols.map((c) => {
-              const piece = state.board[r][c];
-              const isSelected = selected?.r === r && selected?.c === c;
-              const isLegalTarget = legalTargets.has(`${r},${c}`);
-              const isLastSquare =
-                (state.lastMove?.from.r === r && state.lastMove?.from.c === c) ||
-                (state.lastMove?.to.r === r && state.lastMove?.to.c === c);
-              const isKingInCheck =
-                checkedKing?.r === r && checkedKing?.c === c;
+                  const tint = isKingInCheck
+                    ? "bg-accent/70"
+                    : isSelected
+                      ? "bg-paper/60 ring-[3px] ring-inset ring-accent"
+                      : isLastSquare
+                        ? "bg-[#F0C35A]/50"
+                        : null;
 
-              // Squares are drawn by the board art; only state tints go on top.
-              let bgClass = "";
-              if (isLastSquare) {
-                bgClass = "bg-[#F0C35A]/45";
-              }
-              if (isSelected) {
-                bgClass = "bg-[#F98B3E]/60";
-              }
-              if (isKingInCheck) {
-                bgClass = "bg-[#DC2626]/60";
-              }
+                  return (
+                    <button
+                      key={`${r}-${c}`}
+                      type="button"
+                      onClick={() => handleSquareTap(r, c)}
+                      aria-label={`${"abcdefgh"[c]}${8 - r}${piece ? ` ${PIECE_NAMES[piece.type]} ${piece.color === "w" ? "trắng" : "đen"}` : ""}`}
+                      className={`relative flex aspect-square cursor-pointer items-center justify-center ${
+                        (r + c) % 2 === 0 ? "bg-sand" : "bg-accent-line"
+                      }`}
+                    >
+                      {tint ? (
+                        <span aria-hidden="true" className={`pointer-events-none absolute inset-0 ${tint}`} />
+                      ) : null}
+                      {piece ? (
+                        <PieceImg
+                          key={`${r}-${c}-${piece.color}-${piece.type}-${isLastSquare ? "moved" : "idle"}`}
+                          piece={piece}
+                          className={`relative h-[86%] w-auto ${isLastSquare ? "fp-piece-pop" : ""}`}
+                        />
+                      ) : null}
 
-              return (
-                <button
-                  key={`${r}-${c}`}
-                  type="button"
-                  onClick={() => handleSquareTap(r, c)}
-                  aria-label={`${"abcdefgh"[c]}${8 - r}${piece ? ` ${PIECE_NAMES[piece.type]} ${piece.color === "w" ? "trắng" : "đen"}` : ""}`}
-                  className={`relative flex items-center justify-center cursor-pointer transition-colors ${bgClass}`}
-                >
-                  {piece ? (
-                    <PieceImg
-                      key={`${r}-${c}-${piece.color}-${piece.type}-${isLastSquare ? "moved" : "idle"}`}
-                      piece={piece}
-                      className={`h-[86%] w-auto ${isLastSquare ? "fp-piece-pop" : ""}`}
-                    />
-                  ) : null}
-
-                  {isLegalTarget ? (
-                    piece ? (
-                      <span className="absolute inset-1 rounded-full border-[3px] border-[#E9772F]/90 pointer-events-none" />
-                    ) : (
-                      <span className="w-3 h-3 rounded-full bg-[#FFFDF7]/40 pointer-events-none" />
-                    )
-                  ) : null}
-                </button>
-              );
-            })
-          )}
+                      {isLegalTarget ? (
+                        piece ? (
+                          <span className="pointer-events-none absolute inset-0.5 rounded-full border-[3px] border-accent" />
+                        ) : (
+                          <span className="pointer-events-none absolute h-3 w-3 rounded-full bg-accent" />
+                        )
+                      ) : null}
+                    </button>
+                  );
+                })
+              )}
+            </div>
           </div>
+          <CapturedRow pieces={state.capturedByWhite} color="b" />
         </div>
       </div>
 
-      {/* Captured by White */}
-      <div className="px-1 h-6 flex items-center gap-0.5 overflow-hidden">
-        {state.capturedByWhite.map((t, i) => (
-          <PieceImg key={`cw-${t}-${i}`} piece={{ type: t, color: "b" }} className="h-5 w-auto" />
-        ))}
-      </div>
-
-      {/* Checkmate / Stalemate banner */}
-      {status === "checkmate" || status === "stalemate" ? (
-        <div className="mt-2 fp-card fp-card-glow fp-card-enter rounded-2xl p-3.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#34283E]">
-            <GameArt
-              art={status === "checkmate" ? ART.chess.hero : ART.chess.draw}
-              className={status === "checkmate" ? "h-10 w-auto -my-1" : "h-7 w-auto"}
-              eager
-            />
-            <span>
-              {status === "checkmate"
-                ? `Bên ${state.turn === "w" ? "Đen" : "Trắng"} chiến thắng!`
-                : "Ván cờ hòa!"}
-            </span>
+      {finished ? (
+        <section className="fp-rise fp-card fp-blush mb-3 rounded-[26px] p-5 [--delay:350ms]">
+          <div className="flex items-center gap-4">
+            <GameArt art={ART.chess.hero} className="h-[72px] w-auto shrink-0" eager />
+            <div className="min-w-0">
+              <h3 className="text-[22px] leading-tight text-ink">
+                {status === "checkmate" ? "Chiếu hết!" : "Bất phân thắng bại"}
+              </h3>
+              <p className="mt-1 text-[14px] leading-snug text-muted">
+                {status === "checkmate"
+                  ? `Vua bên ${mover.name} hết đường chạy.`
+                  : `Bên ${mover.name} không còn nước nào để đi.`}
+              </p>
+            </div>
           </div>
+          <BigButton className="mt-4" onClick={handleReset}>
+            Chơi ván mới
+          </BigButton>
           <button
             type="button"
-            onClick={handleReset}
-            className="fp-pressable rounded-xl fp-btn-primary bg-[#F98B3E] px-3 py-1.5 text-xs font-bold text-[#34283E] cursor-pointer"
+            onClick={handleUndo}
+            className="fp-pressable mx-auto mt-1 -mb-2 block min-h-11 cursor-pointer px-4 text-[13px] font-bold text-muted"
           >
-            Chơi ván mới
+            Đi lại nước vừa rồi
           </button>
-        </div>
+        </section>
       ) : null}
 
-      {/* Bottom Controls */}
-      <div className="mt-2.5 grid grid-cols-2 gap-2.5 px-1">
-        <button
-          type="button"
-          onClick={handleUndo}
-          disabled={history.length === 0}
-          className="fp-pressable rounded-2xl border border-[#4A2A1E]/24 bg-[#FFF1DC] disabled:opacity-40 py-3 text-xs font-semibold text-[#34283E] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-        >
-          <Undo2 className="w-3.5 h-3.5" />
-          Đi lại
-        </button>
-        <button
-          type="button"
-          onClick={handleReset}
-          className="fp-pressable rounded-2xl border border-[#4A2A1E]/24 bg-[#FFF1DC] py-3 text-xs font-semibold text-[#34283E] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5 text-[#C4581F]" />
-          Ván mới
-        </button>
+      <div className="flex items-center justify-between gap-3 px-1">
+        <span className="text-[13px] font-bold text-ink">Tự xoay bàn theo lượt</span>
+        <Segmented
+          label="Tự xoay bàn theo lượt"
+          value={autoFlip ? "on" : "off"}
+          onChange={(v) => setAutoFlip(v === "on")}
+          options={FLIP_OPTIONS}
+        />
       </div>
 
-      {/* Pawn Promotion Picker Modal */}
-      {pendingPromotion ? (
-        <div className="fixed inset-0 z-50 bg-[#34283E]/45 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="fp-card fp-card-glow rounded-3xl p-5 w-full max-w-xs text-center">
-            <h3 className="sr-only">Chọn quân phong cấp</h3>
-            {/* Pack "Phong cấp" strip; each of its four slots is a tap target */}
-            <div className="relative w-full aspect-[400/148]">
-              <GameArt art={ART.chess.promote[state.turn]} className="absolute inset-0 w-full h-full" eager />
-              {PROMOTION_OPTIONS.map((opt, i) => (
-                <button
-                  key={opt.type}
-                  type="button"
-                  aria-label={opt.label}
-                  onClick={() =>
-                    commitMove({ ...pendingPromotion, promotion: opt.type })
-                  }
-                  style={{ left: `${3.5 + i * 23.45}%` }}
-                  className="fp-pressable absolute top-[30%] h-[58.5%] w-[21.9%] rounded-xl hover:ring-2 hover:ring-[#E9772F] cursor-pointer"
-                />
-              ))}
-            </div>
-            <div className="mt-2 grid grid-cols-4 text-[11px] text-[#5B4A55]">
-              {PROMOTION_OPTIONS.map((opt) => (
-                <span key={opt.type}>{opt.label}</span>
-              ))}
-            </div>
-          </div>
+      {finished ? null : (
+        <div className="mt-3 grid grid-cols-2 gap-2.5">
+          <BigButton tone="secondary" onClick={handleUndo} disabled={history.length === 0}>
+            <Undo2 className="h-4 w-4" strokeWidth={2.4} />
+            Đi lại
+          </BigButton>
+          <BigButton tone="secondary" onClick={handleReset}>
+            <RotateCcw className="h-4 w-4" strokeWidth={2.4} />
+            Ván mới
+          </BigButton>
         </div>
-      ) : null}
+      )}
+
+      {/* In body so it also covers the top bar, which sits above <main>. */}
+      {pendingPromotion
+        ? createPortal(
+            <div className="fp-fade fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="promotion-title"
+                className="fp-card fp-blush fp-card-deal w-full max-w-xs rounded-[26px] p-5 pt-6 text-center"
+              >
+                <h3 id="promotion-title" className="text-[24px] leading-tight text-ink">
+                  Phong cấp cho Tốt
+                </h3>
+                <p className="mt-1.5 text-[14px] text-muted">Bạn muốn đổi thành quân nào?</p>
+                <div className="mt-5 grid grid-cols-2 gap-2.5">
+                  {PROMOTION_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.type}
+                      type="button"
+                      onClick={() => commitMove({ ...pendingPromotion, promotion: opt.type })}
+                      className="fp-pressable flex min-h-16 cursor-pointer items-center justify-center gap-3 rounded-[18px] border border-hairline bg-paper px-3 py-2 text-[15px] font-bold text-ink shadow-row hover:border-accent"
+                    >
+                      <GameArt art={chessPieceArt(state.turn, opt.type)} className="h-12 w-auto" eager />
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
     </div>
   );
 }

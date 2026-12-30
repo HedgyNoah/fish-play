@@ -118,16 +118,3 @@ export function getCompatibilityVerdict(
       "Khác gu mới vui! Đây chính là dịp hoàn hảo để hai bạn kể nhau nghe nhiều hơn về sở thích thật của mình.",
     };
 }
-
-/**
- * Generates a hidden bomb fuse duration in milliseconds (default 12s–26s).
- */
-export function generateBombDurationMs(
-  minMs = 12000,
-  maxMs = 26000,
-  rng: () => number = Math.random
-): number {
-  const low = Math.min(minMs, maxMs);
-  const high = Math.max(minMs, maxMs);
-  return Math.round(low + rng() * (high - low));
-}

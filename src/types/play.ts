@@ -18,8 +18,10 @@ export type AppView =
   | "caro"
   | "chess"
   | "tug-of-war"
+  | "tap-duel"
   | "bomb-pass"
-  | "guest-hub";
+  | "guest-hub"
+  | "pair";
 
 export type DeepTalkDeckId = "couple" | "besties" | "late-night" | "flirty";
 export type CardIntensity = "light" | "deep" | "bold";

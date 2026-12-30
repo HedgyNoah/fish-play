@@ -8,10 +8,11 @@ interface GameArtProps {
   /** Leave empty for decorative art; set when the image carries meaning. */
   alt?: string;
   eager?: boolean;
+  fetchPriority?: "low";
 }
 
 /** Decorative pack illustration: sized by CSS, aspect reserved by w/h. */
-export function GameArt({ art, className, style, alt = "", eager }: GameArtProps) {
+export function GameArt({ art, className, style, alt = "", eager, fetchPriority }: GameArtProps) {
   return (
     <img
       src={art.src}
@@ -21,6 +22,7 @@ export function GameArt({ art, className, style, alt = "", eager }: GameArtProps
       aria-hidden={alt ? undefined : true}
       loading={eager ? "eager" : "lazy"}
       decoding="async"
+      fetchPriority={fetchPriority}
       draggable={false}
       className={`select-none pointer-events-none ${className ?? ""}`}
       style={style}
