@@ -60,9 +60,12 @@ async function inlineStyles(html: string, base: string, dist: string): Promise<s
   return html.replace(link[0], () => `<style>${css.trim()}</style>`);
 }
 
+/** Files that guests never load, so they must not be on the offline list. */
+const NOT_FOR_OFFLINE = ["sw.js", "_headers"];
+
 async function writeServiceWorker(root: string, dist: string): Promise<void> {
   const files = (await readdir(dist, { recursive: true, withFileTypes: true }))
-    .filter((entry) => entry.isFile() && !entry.name.startsWith(".") && entry.name !== "sw.js")
+    .filter((entry) => entry.isFile() && !entry.name.startsWith(".") && !NOT_FOR_OFFLINE.includes(entry.name))
     .map((entry) => path.relative(dist, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"))
     .sort();
   const isArt = (file: string) => file.startsWith("play-assets/") && !file.endsWith("-thumb.webp");

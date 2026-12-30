@@ -1,0 +1,11 @@
+{
+  "$schema": "./relay/node_modules/wrangler/config-schema.json",
+  // The site itself. It is only files, so there is no code to run on Cloudflare.
+  // The two-phone relay is separate, in relay/.
+  "name": "fish-play",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" },
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false }
+}

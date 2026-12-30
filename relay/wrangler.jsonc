@@ -7,9 +7,11 @@
     "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "workers_dev": true,
+  "preview_urls": false,
   // Request logs would hold guests' IP addresses, so they stay off.
   "observability": { "enabled": false },
   "vars": {
-    "ALLOWED_ORIGINS": "https://hedgynoah.github.io,https://play.fishhomestay.vn"
+    "ALLOWED_ORIGINS": "https://fish-play.fishhomestay.workers.dev,https://hedgynoah.github.io,https://play.fishhomestay.vn"
   }
 }

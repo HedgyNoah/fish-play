@@ -46,13 +46,17 @@ Add any new site address to `ALLOWED_ORIGINS` in `relay/wrangler.jsonc`.
 
 ## Publishing
 
-The live site is GitHub Pages at `https://hedgynoah.github.io/fish-play/`, served from the `gh-pages` branch. That branch holds only build output:
+The live site is `https://fish-play.fishhomestay.workers.dev`, on the same Cloudflare account as the relay. Use this address for QR codes and links.
 
 ```bash
-npm run build -- --base=/fish-play/
+npm --prefix relay install   # once, for Cloudflare's wrangler tool
+relay/node_modules/.bin/wrangler login   # once per computer
+npm run deploy
 ```
 
-Replace everything on `gh-pages` with the contents of `dist/` plus an empty `.nojekyll`, then push. Guests who have opened the site before see the new version on their next visit.
+Guests who have opened the site before see the new version on their next visit.
+
+The first address, `https://hedgynoah.github.io/fish-play/`, still works for old links. It is GitHub Pages, served from the `gh-pages` branch, which holds only build output. To update it, run `npm run build -- --base=/fish-play/`, replace everything on `gh-pages` with the contents of `dist/` plus an empty `.nojekyll`, and push.
 
 ## QR URL Parameters (Display Only — Not Auth)
 
