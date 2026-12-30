@@ -210,7 +210,16 @@ export function openPairLink(
     }
   };
 
+  /**
+   * Browsers can keep a page frozen after somebody leaves it, with its connection open,
+   * and the other phone would think they are still here. Coming back runs onclose or
+   * check, and both reconnect.
+   */
+  const hangUp = () => socket?.close();
+
   const pinging = window.setInterval(check, PING_MS);
+  window.addEventListener("pagehide", hangUp);
+  window.addEventListener("pageshow", check);
   document.addEventListener("visibilitychange", check);
   window.addEventListener("online", check);
   on.status("connecting");
@@ -231,6 +240,8 @@ export function openPairLink(
       window.clearTimeout(retry);
       window.clearTimeout(pongDue);
       window.clearInterval(pinging);
+      window.removeEventListener("pagehide", hangUp);
+      window.removeEventListener("pageshow", check);
       document.removeEventListener("visibilitychange", check);
       window.removeEventListener("online", check);
       socket?.close();

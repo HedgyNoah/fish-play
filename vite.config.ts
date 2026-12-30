@@ -7,4 +7,7 @@ import { fastStart } from "./scripts/fastStart.ts";
 // of the wait. The preset points every "react" import at it.
 export default defineConfig({
   plugins: [preact(), tailwindcss(), fastStart()],
+  // One stylesheet, which fastStart moves into the page. Split styles would make lazy
+  // screens wait for a file that is no longer there.
+  build: { cssCodeSplit: false },
 });
