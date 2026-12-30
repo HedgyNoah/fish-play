@@ -50,5 +50,5 @@ export const PUBLIC_SUPPORT_LINKS = {
   hotlineHref: "tel:0842655166",
   dealGroup: "https://zalo.me/g/fipscs027",
   instagram: "https://www.instagram.com/fish.homestay",
-  catalogueUrl: "https://fishhomestay.vn",
+  catalogueUrl: "https://www.fishhomestay.com",
 } as const;

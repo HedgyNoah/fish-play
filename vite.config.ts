@@ -9,5 +9,10 @@ export default defineConfig({
   plugins: [preact(), tailwindcss(), fastStart()],
   // One stylesheet, which fastStart moves into the page. Split styles would make lazy
   // screens wait for a file that is no longer there.
-  build: { cssCodeSplit: false },
+  build: {
+    cssCodeSplit: false,
+    // Not "assets": for one evening in December 2026 browsers were told to keep answers
+    // from that folder for a year, "not found" included.
+    assetsDir: "app",
+  },
 });

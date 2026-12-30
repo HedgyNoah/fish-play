@@ -14,12 +14,8 @@ self.addEventListener("install", (event) => {
     caches
       .open(SHELL_CACHE)
       .then((cache) =>
-        cache.addAll(
-          // Files in assets/ carry a hash and never change. The rest is checked again.
-          SHELL.map(
-            (url) => new Request(url, { cache: url.startsWith("assets/") ? "default" : "no-cache" })
-          )
-        )
+        // Checked with the server again, which costs no download for files the page just got.
+        cache.addAll(SHELL.map((url) => new Request(url, { cache: "no-cache" })))
       )
       .then(() => self.skipWaiting())
   );

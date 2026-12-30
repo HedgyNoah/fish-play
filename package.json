@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
     "relay": "npm --prefix relay run dev",
-    "deploy": "npm run build && relay/node_modules/.bin/wrangler deploy"
+    "deploy": "npm run build && node scripts/publish.ts"
   },
   "dependencies": {
     "lucide-react": "^0.487.0",

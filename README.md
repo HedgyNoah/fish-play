@@ -54,6 +54,8 @@ relay/node_modules/.bin/wrangler login   # once per computer
 npm run deploy
 ```
 
+It takes about three minutes. Cloudflare's servers switch to a new version one by one, so `scripts/publish.ts` first adds the new files next to the live ones and only then switches the page. Do not run `wrangler deploy` by hand for the site, or guests can meet a page whose files are not there yet.
+
 Guests who have opened the site before see the new version on their next visit.
 
 The first address, `https://hedgynoah.github.io/fish-play/`, still works for old links. It is GitHub Pages, served from the `gh-pages` branch, which holds only build output. To update it, run `npm run build -- --base=/fish-play/`, replace everything on `gh-pages` with the contents of `dist/` plus an empty `.nojekyll`, and push.
@@ -63,7 +65,7 @@ The first address, `https://hedgynoah.github.io/fish-play/`, still works for old
 Example printed QR link for a room:
 
 ```text
-https://play.fishhomestay.vn/?brand=fish&branch=189-nguyen-ngoc-vu&room=401-NNV
+https://fish-play.fishhomestay.workers.dev/?brand=fish&branch=189-nguyen-ngoc-vu&room=401-NNV
 ```
 
 - `brand`: `fish` (default) or `nymstay`

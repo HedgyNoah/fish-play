@@ -12,6 +12,6 @@
   // Request logs would hold guests' IP addresses, so they stay off.
   "observability": { "enabled": false },
   "vars": {
-    "ALLOWED_ORIGINS": "https://fish-play.fishhomestay.workers.dev,https://hedgynoah.github.io,https://play.fishhomestay.vn"
+    "ALLOWED_ORIGINS": "https://fish-play.fishhomestay.workers.dev,https://hedgynoah.github.io"
   }
 }
