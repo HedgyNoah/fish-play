@@ -4,8 +4,8 @@
   "description": "Không gian trò chơi, thẻ trò chuyện và tiện ích lưu trú tại phòng Fish Homestay.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#FFFAF0",
-  "theme_color": "#FFFAF0",
+  "background_color": "#FFF8F5",
+  "theme_color": "#F3EAE3",
   "lang": "vi",
   "icons": [
     {
